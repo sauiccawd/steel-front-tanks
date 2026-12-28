@@ -242,7 +242,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:2px 6px;border
     <div id="pc-reload">Заряжено</div>
   </div>
   <div class="minimap-wrap"><canvas id="minimap" width="200" height="200" aria-hidden="true"></canvas></div>
-  <div class="controls-hint">WASD — движение · мышь — башня · ЛКМ — выстрел · V — вид 2D/3D · Shift — прицел · Esc — пауза</div>
+  <div class="controls-hint">WASD — движение · мышь — башня · колесо/R/F — ствол · ЛКМ — выстрел · V — вид 2D/3D · Shift — прицел · Esc — пауза</div>
   <div id="hit-vignette"></div>
 </div>
 
@@ -429,6 +429,14 @@ let scopeOn = false;    // снайперский прицел (Shift): приб
 let scopeYaw = 0;       // желаемое направление ствола в прицеле (рад)
 let scopePitch = -0.06; // наклон прицела: плюс — вверх, минус — вниз (рад)
 const SCOPE_FOV = 15, SCOPE_MIN_PITCH = -0.42, SCOPE_MAX_PITCH = 0.58, SCOPE_ZOOM_2D = 2;
+// Подъём ствола: угол в радианах, положительный — вверх. У ЗСУ угол подъёма больше.
+const GUN_PITCH_MIN = -0.14, GUN_PITCH_MAX = 0.38, GUN_PITCH_AA_MAX = 1.0, GUN_PITCH_PATRIOT_MAX = 0.55, GUN_PITCH_RATE = 0.95;
+function gunPitchLimits(t) {
+  const spec = (t && t.spec) || {};
+  const max = spec.aa ? (t.type === 'patriot' ? GUN_PITCH_PATRIOT_MAX : GUN_PITCH_AA_MAX) : GUN_PITCH_MAX;
+  return { min: GUN_PITCH_MIN, max };
+}
+function clampGunPitch(t, v) { const lim = gunPitchLimits(t); return clamp(v, lim.min, lim.max); }
 let dpr = 1, cw = window.innerWidth, ch = window.innerHeight;
 
 /* ================= Яндекс Игры: SDK, загрузка и пауза ================= */
@@ -1318,7 +1326,7 @@ function makeTank(type, team, x, y, angle, isPlayer, id, human) {
     id, type, team, isPlayer: !!isPlayer, human: hum, spec,
     x, y, angle, turretAngle: angle, speed: 0, vel: { x: 0, y: 0 },
     hp: spec.hp, maxHp: spec.hp, alive: true,
-    reload: 0, recoil: 0, trackOffset: 0, trackDist: 0, modFxT: 0,
+    reload: 0, recoil: 0, gunPitch: 0, trackOffset: 0, trackDist: 0, modFxT: 0,
     // Модули: остаток ремонта в секундах (0 — исправен)
     mod: { track: 0, engine: 0, gun: 0, turret: 0, trackSide: 1 },
     throttleInput: 0, steerInput: 0,
@@ -1913,7 +1921,7 @@ function paintAA2D(c, type, s, spec, turretRel) {
   }
   c.restore();
 }
-function paintTank(c, type, turretRel, recoil, trackOff, mod) {
+function paintTank(c, type, turretRel, recoil, trackOff, mod, gunPitch) {
   const s = SHAPES[type], spec = TANKS[type];
   if (spec && spec.aa) { paintAA2D(c, type, s, spec, turretRel); return; }
   const hl = s.len / 2, hw = s.wid / 2, tw = s.trackW;
@@ -2003,10 +2011,11 @@ function paintTank(c, type, turretRel, recoil, trackOff, mod) {
   c.translate(s.turretX, 0);
   c.rotate(turretRel);
   const gx = s.gunStart - recoil * 8;
-  c.fillStyle = '#262821'; c.fillRect(gx, -s.gunW / 2, s.gunLen, s.gunW);
-  c.fillStyle = 'rgba(255,255,255,0.16)'; c.fillRect(gx, -s.gunW / 2, s.gunLen, 1.4);
-  if (s.brake) { c.fillStyle = '#1b1d17'; rr(c, gx + s.gunLen - 10, -s.gunW / 2 - 3.2, 14, s.gunW + 6.4, 3); c.fill(); }
-  else { c.fillStyle = '#1b1d17'; rr(c, gx + s.gunLen - 5, -s.gunW / 2 - 1.6, 7, s.gunW + 3.2, 2); c.fill(); }
+  const glen = Math.max(8, s.gunLen * Math.cos(gunPitch || 0));
+  c.fillStyle = '#262821'; c.fillRect(gx, -s.gunW / 2, glen, s.gunW);
+  c.fillStyle = 'rgba(255,255,255,0.16)'; c.fillRect(gx, -s.gunW / 2, glen, 1.4);
+  if (s.brake) { c.fillStyle = '#1b1d17'; rr(c, gx + glen - 10, -s.gunW / 2 - 3.2, 14, s.gunW + 6.4, 3); c.fill(); }
+  else { c.fillStyle = '#1b1d17'; rr(c, gx + glen - 5, -s.gunW / 2 - 1.6, 7, s.gunW + 3.2, 2); c.fill(); }
   c.fillStyle = spec.base; rr(c, 8, -9, 16, 18, 4); c.fill();
   c.strokeStyle = '#181a12'; c.lineWidth = 2; c.stroke();
   turretPath(c, type);
@@ -2143,7 +2152,7 @@ function drawTank(c, t) {
   c.beginPath(); c.arc(0, 0, r + 9, 0, TAU); c.stroke();
   c.globalAlpha = 1;
   c.rotate(t.angle);
-  paintTank(c, t.type, t.turretAngle - t.angle, t.recoil, t.trackOffset, t.mod);
+  paintTank(c, t.type, t.turretAngle - t.angle, t.recoil, t.trackOffset, t.mod, t.gunPitch || 0);
   c.restore();
 }
 
@@ -2542,7 +2551,27 @@ function controlPlayer(t, dt) {
   const err = angDiff(desired, t.turretAngle);
   const step = turretRate(t) * dt;
   t.turretAngle += clamp(err, -step, step);
+  updateGunPitchInput(dt);
   if (G.fireHeld && t.reload <= 0) fire(t);
+}
+
+function updateGunPitchInput(dt) {
+  if (!G || G.bomber || !G.player || !G.player.alive) return;
+  const p = G.player;
+  let dir = 0;
+  if (keys.has('KeyR') || keys.has('PageUp')) dir += 1;
+  if (keys.has('KeyF') || keys.has('PageDown')) dir -= 1;
+  if (dir) {
+    p.gunPitch = clampGunPitch(p, (p.gunPitch || 0) + dir * GUN_PITCH_RATE * dt);
+    if (scopeOn) scopePitch = clamp(p.gunPitch, SCOPE_MIN_PITCH, SCOPE_MAX_PITCH);
+  }
+  if (scopeOn && view3D) p.gunPitch = clampGunPitch(p, scopePitch);
+}
+function changePlayerGunPitch(delta) {
+  if (!G || G.bomber || !G.player || !G.player.alive) return;
+  const p = G.player;
+  p.gunPitch = clampGunPitch(p, (p.gunPitch || 0) + delta);
+  if (scopeOn) scopePitch = clamp(p.gunPitch, SCOPE_MIN_PITCH, SCOPE_MAX_PITCH);
 }
 
 // Управление танком гостя на стороне хоста: ввод приходит по сети 20 раз в секунду
@@ -2555,6 +2584,7 @@ function controlGuest(t, dt) {
   const err = angDiff(desired, t.turretAngle);
   const step = turretRate(t) * dt;
   t.turretAngle += clamp(err, -step, step);
+  if (typeof inp.gp === 'number') t.gunPitch = clampGunPitch(t, inp.gp);
   if (inp.fire && t.reload <= 0) fire(t);
 }
 
@@ -2827,6 +2857,7 @@ function shotFx(x, y, a, size, type, vol) {
   audio.shot(type, vol);
 }
 
+const SHELL_GRAVITY = 26;
 function fire(t) {
   if (t.reload > 0 || !t.alive) return;
   if (t.mod && t.mod.gun > 0) return; // орудие повреждено — стрелять нельзя до ремонта
@@ -2835,12 +2866,17 @@ function fire(t) {
   t.recoil = 1;
   const spread = (Math.random() - 0.5) * 2 * spec.spread * (t.isPlayer || t.human ? 1 : 1.6);
   const a = t.turretAngle + spread;
+  const pitch = clamp(t.gunPitch || 0, -1.25, 1.25);
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
   const tx = t.x + Math.cos(t.angle) * s.turretX, ty = t.y + Math.sin(t.angle) * s.turretX;
-  const mx = tx + Math.cos(a) * (s.gunStart + s.gunLen);
-  const my = ty + Math.sin(a) * (s.gunStart + s.gunLen);
+  const barrel = s.gunStart + s.gunLen * cp;
+  const mx = tx + Math.cos(a) * barrel;
+  const my = ty + Math.sin(a) * barrel;
+  const hSpeed = Math.max(40, spec.shellSpeed * cp);
+  const z0 = 46 + sp * s.gunLen * 0.22;
   G.shells.push({
-    x: mx, y: my, vx: Math.cos(a) * spec.shellSpeed, vy: Math.sin(a) * spec.shellSpeed,
-    speed: spec.shellSpeed, life: spec.range / spec.shellSpeed * 1.35,
+    x: mx, y: my, z: z0, vx: Math.cos(a) * hSpeed, vy: Math.sin(a) * hSpeed, vz: sp * spec.shellSpeed,
+    speed: hSpeed, life: spec.range / spec.shellSpeed * 1.35,
     team: t.team, owner: t, damage: spec.damage,
     color: t.team === 'enemy' ? '#ffab6b' : '#ffe08a', alive: true
   });
@@ -2854,15 +2890,23 @@ function fire(t) {
 function updateShell(sh, dt) {
   sh.life -= dt;
   if (sh.life <= 0) { sh.alive = false; return; }
+  if (sh.z == null) sh.z = 46;
+  if (sh.vz == null) sh.vz = 0;
   const inv = 1 / sh.speed;
   const ux = sh.vx * inv, uy = sh.vy * inv;
   let remaining = sh.speed * dt;
   while (remaining > 0 && sh.alive) {
     const step = Math.min(12, remaining); remaining -= step;
+    const sdt = step * inv;
+    sh.vz -= SHELL_GRAVITY * sdt;
+    sh.z += sh.vz * sdt;
     sh.x += ux * step; sh.y += uy * step;
+    if (sh.z <= 0) { impactFx(sh.x, sh.y); sh.alive = false; break; }
     if (sh.x < 0 || sh.x > WORLD || sh.y < 0 || sh.y > WORLD) { sh.alive = false; break; }
     for (const t of G.tanks) {
       if (!t.alive || t.team === sh.team) continue;
+      const top = t.type === 'maus' || t.type === 'kv2' ? 86 : t.spec.aa ? 78 : 74;
+      if (sh.z > top) continue;
       const rr2 = t.spec.radius + 4;
       const dx = sh.x - t.x, dy = sh.y - t.y;
       if (dx * dx + dy * dy < rr2 * rr2) { hitTank(t, sh); sh.alive = false; break; }
@@ -3081,7 +3125,8 @@ function setScope(on) {
   scopeOn = can;
   if (scopeOn) {
     scopeYaw = G.player.turretAngle;
-    scopePitch = -0.06;
+    const lim = gunPitchLimits(G.player);
+    scopePitch = clamp(G.player.gunPitch || 0, lim.min, lim.max);
   }
   if (G && G.cam3) G.cam3.ready = false; // при смене режима камера заново встаёт на место
 }
@@ -3393,6 +3438,11 @@ function drawCrosshair() {
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(tipTxt, 0, -46);
     ctx.fillStyle = gunOut ? '#ff9b7a' : '#ffe2a3'; ctx.fillText(tipTxt, 0, -46);
   }
+  const gpDeg = Math.round((p.gunPitch || 0) * 57.2958);
+  const gpTxt = 'Ствол: ' + (gpDeg > 0 ? '+' : '') + gpDeg + '°';
+  ctx.font = '700 12px "Segoe UI", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(gpTxt, 0, 46);
+  ctx.fillStyle = '#d7e8bd'; ctx.fillText(gpTxt, 0, 46);
   ctx.restore();
 }
 
@@ -3653,7 +3703,7 @@ function activateBattle() {
   const hintEl = document.querySelector('.controls-hint');
   if (hintEl) hintEl.textContent = G.bomber
     ? 'W/S — скорость · A/D — курс · ЛКМ или Пробел — сброс бомбы · V — вид 2D/3D · Esc — пауза'
-    : 'WASD — движение · мышь — башня · ЛКМ — выстрел · V — вид 2D/3D · Shift — прицел · Esc — пауза';
+    : 'WASD — движение · мышь — башня · колесо/R/F — ствол · ЛКМ — выстрел · V — вид 2D/3D · Shift — прицел · Esc — пауза';
   setState('battle');
   updateHud();
   lastT = performance.now();
@@ -4318,9 +4368,9 @@ function makeSnapshot() {
     Math.round(t.reload * 100) / 100, Math.round(t.recoil * 100) / 100, Math.round(t.trackOffset),
     Math.round((t.mod ? t.mod.track : 0) * 10) / 10, Math.round((t.mod ? t.mod.engine : 0) * 10) / 10,
     Math.round((t.mod ? t.mod.gun : 0) * 10) / 10, Math.round((t.mod ? t.mod.turret : 0) * 10) / 10,
-    (t.mod && t.mod.trackSide) || 1
+    (t.mod && t.mod.trackSide) || 1, Math.round((t.gunPitch || 0) * 1000) / 1000
   ]);
-  const sh = g.shells.map(s => [Math.round(s.x), Math.round(s.y), Math.round(s.vx), Math.round(s.vy), s.team === 'enemy' ? 1 : 0]);
+  const sh = g.shells.map(s => [Math.round(s.x), Math.round(s.y), Math.round(s.vx), Math.round(s.vy), s.team === 'enemy' ? 1 : 0, Math.round((s.z == null ? 46 : s.z)), Math.round(s.vz || 0)]);
   const wr = g.wrecks.map(w => [w.type, Math.round(w.x), Math.round(w.y), Math.round(w.angle * 100) / 100, Math.round(w.turretRel * 100) / 100]);
   // разрушенные объекты и кусты: индексы в массивах (они одинаковы у хоста и гостя)
   const rm = [], rb = [];
@@ -4342,13 +4392,14 @@ function applyClientSnapshot(msg) {
     if (!t) continue;
     if (!t.nt) t.nt = {};
     t.nt.x = e[1]; t.nt.y = e[2]; t.nt.angle = e[3]; t.nt.turretAngle = e[4];
+    if (e.length >= 16) t.nt.gunPitch = e[15] || 0;
     t.hp = e[5]; t.alive = !!e[6];
     t.reload = e[7]; t.recoil = e[8]; t.trackOffset = e[9];
     // таймеры ремонта модулей с хоста
     if (t.mod && e.length >= 15) {
       t.mod.track = e[10] || 0; t.mod.engine = e[11] || 0; t.mod.gun = e[12] || 0; t.mod.turret = e[13] || 0; t.mod.trackSide = e[14] || 1;
     }
-    if (!g.net.syncedOnce) { t.x = e[1]; t.y = e[2]; t.angle = e[3]; t.turretAngle = e[4]; }
+    if (!g.net.syncedOnce) { t.x = e[1]; t.y = e[2]; t.angle = e[3]; t.turretAngle = e[4]; t.gunPitch = e.length >= 16 ? (e[15] || 0) : 0; }
   }
   g.net.syncedOnce = true;
   // Вспышка урона, когда здоровье своего танка упало
@@ -4357,7 +4408,7 @@ function applyClientSnapshot(msg) {
     if (g.net.lastHp != null && p.hp < g.net.lastHp) g.hitFlash = 0.4;
     g.net.lastHp = p.hp;
   }
-  g.shells = (msg.sh || []).map(s => ({ x: s[0], y: s[1], vx: s[2], vy: s[3], color: s[4] ? '#ffab6b' : '#ffe08a' }));
+  g.shells = (msg.sh || []).map(s => ({ x: s[0], y: s[1], vx: s[2], vy: s[3], color: s[4] ? '#ffab6b' : '#ffe08a', z: typeof s[5] === 'number' ? s[5] : 46, vz: typeof s[6] === 'number' ? s[6] : 0 }));
   g.wrecks = (msg.wr || []).map(w => ({ type: w[0], x: w[1], y: w[2], angle: w[3], turretRel: w[4], r: TANKS[w[0]].radius, smokeT: 0 }));
   g.obstacles = g.baseObstacles.concat(g.wrecks.map(w => ({ type: 'circle', kind: 'wreck', x: w.x, y: w.y, r: w.r * 0.86 })));
   // разрушения, случившиеся на стороне хоста: флаги у объектов базы и кустов
@@ -4440,7 +4491,8 @@ function updateClient(dt) {
   const playing = g.state === 'battle';
   updateMouseWorld();
   const p = g.player;
-  // Ввод хосту — 20 раз в секунду: газ, поворот, точка прицеливания в мировых координатах, огонь
+  updateGunPitchInput(dt);
+  // Ввод хосту — 20 раз в секунду: газ, поворот, точка прицеливания в мировых координатах, угол ствола, огонь
   n.sendAcc += dt;
   if (playing && n.dc && n.dc.readyState === 'open' && n.sendAcc >= 0.05) {
     n.sendAcc = 0;
@@ -4450,7 +4502,7 @@ function updateClient(dt) {
     if (keys.has('KeyA') || keys.has('ArrowLeft')) st -= 1;
     if (keys.has('KeyD') || keys.has('ArrowRight')) st += 1;
     try {
-      n.dc.send(JSON.stringify({ t: 'in', th, st, tx: Math.round(g.mouse.wx), ty: Math.round(g.mouse.wy), f: g.fireHeld ? 1 : 0 }));
+      n.dc.send(JSON.stringify({ t: 'in', th, st, tx: Math.round(g.mouse.wx), ty: Math.round(g.mouse.wy), f: g.fireHeld ? 1 : 0, gp: Math.round(((p && p.gunPitch) || 0) * 1000) / 1000 }));
     } catch (e) {}
   }
   if (playing) g.time += dt;
@@ -4462,13 +4514,17 @@ function updateClient(dt) {
       t.y += (t.nt.y - t.y) * k;
       t.angle += angDiff(t.nt.angle, t.angle) * k;
       t.turretAngle += angDiff(t.nt.turretAngle, t.turretAngle) * k;
+      if (typeof t.nt.gunPitch === 'number') t.gunPitch = (t.gunPitch || 0) + (t.nt.gunPitch - (t.gunPitch || 0)) * k;
     }
     t.reload = Math.max(0, (t.reload || 0) - dt);
     t.recoil = Math.max(0, (t.recoil || 0) - dt * 3.2);
     // дым и искры от подбитых модулей (таймеры приходят в снапшотах)
     if (t.alive) moduleSmoke(t, dt); else t.modFxT = 0;
   }
-  for (const sh of g.shells) { sh.x += sh.vx * dt; sh.y += sh.vy * dt; }
+  for (const sh of g.shells) {
+    sh.x += sh.vx * dt; sh.y += sh.vy * dt;
+    if (typeof sh.z === 'number') { sh.vz = (sh.vz || 0) - SHELL_GRAVITY * dt; sh.z += sh.vz * dt; }
+  }
   updateParticles(dt);
   // Дым от подбитых машин
   g.smokeT -= dt;
@@ -4780,6 +4836,17 @@ function pushWheelSide(P, cx, cy, z0, z1, r, sides, rgb, capRgb) {
   }
   addFace(b.slice(), capRgb || rgb);
 }
+// Подъём орудия в 3D: поворачивает точки, построенные через GP, вокруг оси качания (px, py) в плоскости ствола
+let _gunPitch = 0;
+function gunElevTp(TP, px, py) {
+  const a = _gunPitch;
+  if (Math.abs(a) < 0.0001) return TP;
+  const c = Math.cos(a), s = Math.sin(a);
+  return (x, y, z) => {
+    const dx = x - px, dy = y - py;
+    return TP(px + dx * c - dy * s, py + dx * s + dy * c, z);
+  };
+}
 // Круглый ствол вдоль локальной оси x с плавным затенением (призма из sides граней)
 function pushBarrelX(TP, x0, x1, y, z, r, rgb, sides) {
   const n = sides || 8;
@@ -5083,17 +5150,18 @@ function buildMS1Real(P, TP, pal, rec) {
   const gunY = yBase + 10.2;
   const gs = SH.gunStart, muzzle = gs + 21;
   const mHH = 5.2, mHW = 6.0, mX0 = rx * 0.52, mX1 = gs - 1.2;
+  const GP = gunElevTp(TP, mX0, gunY);
   pushLoft3([
-    boxRingX(TP, mX0, gunY, 0, mHH, mHW, 2.2),
-    boxRingX(TP, Math.max(mX0 + 3, mX1 - 2.6), gunY, 0, mHH * 0.9, mHW * 0.86, 2.0),
-    boxRingX(TP, mX1, gunY, 0, mHH * 0.62, mHW * 0.56, 1.6)
+    boxRingX(GP, mX0, gunY, 0, mHH, mHW, 2.2),
+    boxRingX(GP, Math.max(mX0 + 3, mX1 - 2.6), gunY, 0, mHH * 0.9, mHW * 0.86, 2.0),
+    boxRingX(GP, mX1, gunY, 0, mHH * 0.62, mHW * 0.56, 1.6)
   ], dark, dark);
   const gr = Math.max(1.65, SH.gunW * 0.48);
   const bx0 = Math.min(mX1 - 1, gs - 3) - rec, bx1 = muzzle - rec;
-  pushBarrelX(TP, bx0, Math.min(bx1, bx0 + 8), gunY, 0, gr * 1.35, dark, 8);
-  pushBarrelX(TP, bx0 + 4, bx1, gunY, 0, gr, gun, 8);
-  pushBarrelX(TP, muzzle - 3 - rec, muzzle - rec, gunY, 0, gr * 1.22, gun, 8);
-  pushBarrelX(TP, mX1 - 1 - rec, mX1 + 12 - rec, gunY + mHH * 0.18, mHW * 0.45, 0.9, dark, 6);
+  pushBarrelX(GP, bx0, Math.min(bx1, bx0 + 8), gunY, 0, gr * 1.35, dark, 8);
+  pushBarrelX(GP, bx0 + 4, bx1, gunY, 0, gr, gun, 8);
+  pushBarrelX(GP, muzzle - 3 - rec, muzzle - rec, gunY, 0, gr * 1.22, gun, 8);
+  pushBarrelX(GP, mX1 - 1 - rec, mX1 + 12 - rec, gunY + mHH * 0.18, mHW * 0.45, 0.9, dark, 6);
 
   // Хвостовая ферма-упор Т-18
   const skz = 4.2;
@@ -5226,17 +5294,18 @@ function buildT34Real(P, TP, pal, rec) {
   const gunY = yBase + tH * 0.50;
   const gs = SH.gunStart, muzzle = gs + SH.gunLen;
   const mX0 = rx * 0.46, mX1 = gs - 1.5;
+  const GP = gunElevTp(TP, mX0, gunY);
   pushLoft3([
-    roundRingX(TP, mX0, gunY, 0, 6.6, 8.2, 12, 2.5),
-    roundRingX(TP, Math.max(mX0 + 4, mX1 - 3), gunY, 0, 6.3, 7.8, 12, 2.5),
-    roundRingX(TP, mX1, gunY, 0, 4.9, 6.1, 12, 2.4)
+    roundRingX(GP, mX0, gunY, 0, 6.6, 8.2, 12, 2.5),
+    roundRingX(GP, Math.max(mX0 + 4, mX1 - 3), gunY, 0, 6.3, 7.8, 12, 2.5),
+    roundRingX(GP, mX1, gunY, 0, 4.9, 6.1, 12, 2.4)
   ], base, dark);
   const gr = Math.max(2.1, SH.gunW * 0.46);
   const bx0 = Math.min(mX1 - 1.5, gs - 4) - rec, bx1 = muzzle - rec;
-  pushBarrelX(TP, bx0, Math.min(bx1, bx0 + 11), gunY, 0, gr * 1.34, dark, 10);
-  pushBarrelX(TP, bx0 + 6, bx1, gunY, 0, gr, gun, 10);
-  pushBarrelX(TP, muzzle - 4 - rec, muzzle - rec, gunY, 0, gr * 1.16, gun, 10);
-  pushBarrelX(TP, mX1 - 1 - rec, Math.min(muzzle - 10, mX1 + 24) - rec, gunY + 1.8, 4.8, 0.95, dark, 6);
+  pushBarrelX(GP, bx0, Math.min(bx1, bx0 + 11), gunY, 0, gr * 1.34, dark, 10);
+  pushBarrelX(GP, bx0 + 6, bx1, gunY, 0, gr, gun, 10);
+  pushBarrelX(GP, muzzle - 4 - rec, muzzle - rec, gunY, 0, gr * 1.16, gun, 10);
+  pushBarrelX(GP, mX1 - 1 - rec, Math.min(muzzle - 10, mX1 + 24) - rec, gunY + 1.8, 4.8, 0.95, dark, 6);
 }
 
 // Плоский лофт по кольцам без сглаживания нормалей — для гранёных башен и корпусов
@@ -5402,24 +5471,25 @@ function buildKV2Real(P, TP, pal, rec) {
   // Округлая массивная маска и короткая толстая 152-мм гаубица без дульного тормоза
   const gunY = 81.0;
   const gs = SH.gunStart, muzzle = gs + SH.gunLen - rec;
+  const GP = gunElevTp(TP, 15.0, gunY);
   pushLoft3([
-    roundRingX(TP, 13.5, gunY, 0, 11.2, 14.0, 16, 3.2),
-    roundRingX(TP, 18.2, gunY, 0, 11.8, 14.6, 16, 3.2),
-    roundRingX(TP, 22.8, gunY, 0, 11.0, 13.6, 16, 3.0),
-    roundRingX(TP, 25.6, gunY, 0, 9.8, 12.2, 16, 2.9)
+    roundRingX(GP, 13.5, gunY, 0, 11.2, 14.0, 16, 3.2),
+    roundRingX(GP, 18.2, gunY, 0, 11.8, 14.6, 16, 3.2),
+    roundRingX(GP, 22.8, gunY, 0, 11.0, 13.6, 16, 3.0),
+    roundRingX(GP, 25.6, gunY, 0, 9.8, 12.2, 16, 2.9)
   ], base, roof);
   for (let k = 0; k < 10; k++) {
     const a = (k / 10) * TAU + 0.15, by = gunY + Math.cos(a) * 7.4, bz = Math.sin(a) * 9.4, pts = [];
-    for (let j = 0; j < 6; j++) { const b = (j / 6) * TAU; pts.push(TP(25.85, by + Math.cos(b) * 0.75, bz + Math.sin(b) * 0.75)); }
+    for (let j = 0; j < 6; j++) { const b = (j / 6) * TAU; pts.push(GP(25.85, by + Math.cos(b) * 0.75, bz + Math.sin(b) * 0.75)); }
     addFace(pts, dark);
   }
-  pushBarrelX(TP, 24.6, 27.8, gunY, 0, 6.0, dark, 16);
+  pushBarrelX(GP, 24.6, 27.8, gunY, 0, 6.0, dark, 16);
   const bx0 = Math.max(24.0, gs + 3.5) - rec;
-  pushBarrelX(TP, bx0, 43 - rec, gunY, 0, 5.4, base, 14);
-  pushBarrelX(TP, 41 - rec, muzzle - 6, gunY, 0, 4.25, base, 14);
-  pushBarrelX(TP, muzzle - 7, muzzle, gunY, 0, 5.0, armor, 14);
+  pushBarrelX(GP, bx0, 43 - rec, gunY, 0, 5.4, base, 14);
+  pushBarrelX(GP, 41 - rec, muzzle - 6, gunY, 0, 4.25, base, 14);
+  pushBarrelX(GP, muzzle - 7, muzzle, gunY, 0, 5.0, armor, 14);
   const bore = [];
-  for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; bore.push(TP(muzzle + 0.12, gunY + Math.cos(a) * 2.9, Math.sin(a) * 2.9)); }
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; bore.push(GP(muzzle + 0.12, gunY + Math.cos(a) * 2.9, Math.sin(a) * 2.9)); }
   addFace(bore, [14, 15, 13]);
 }
 
@@ -5543,17 +5613,18 @@ function buildT44Real(P, TP, pal, rec) {
 
   // Обтекаемая маска и длинная 85-мм пушка без дульного тормоза
   const gunY = 51.0;
+  const GP = gunElevTp(TP, 14.2, gunY);
   pushLoft3([
-    roundRingX(TP, 14.2, gunY, 0, 6.4, 7.8, 14, 2.6),
-    roundRingX(TP, 18.2, gunY, 0, 7.1, 8.6, 14, 2.6),
-    roundRingX(TP, 21.8, gunY, 0, 6.6, 8.0, 14, 2.5),
-    roundRingX(TP, 23.6, gunY, 0, 5.2, 6.4, 14, 2.4)
+    roundRingX(GP, 14.2, gunY, 0, 6.4, 7.8, 14, 2.6),
+    roundRingX(GP, 18.2, gunY, 0, 7.1, 8.6, 14, 2.6),
+    roundRingX(GP, 21.8, gunY, 0, 6.6, 8.0, 14, 2.5),
+    roundRingX(GP, 23.6, gunY, 0, 5.2, 6.4, 14, 2.4)
   ], base, roof);
-  pushBarrelX(TP, 21.0 - rec, 33.0 - rec, gunY, 0, 3.25, base, 14);
+  pushBarrelX(GP, 21.0 - rec, 33.0 - rec, gunY, 0, 3.25, base, 14);
   const muzzle = SH.gunStart + SH.gunLen - rec;
-  pushBarrelX(TP, 31.0 - rec, muzzle - 4, gunY, 0, 2.45, base, 14);
-  pushBarrelX(TP, muzzle - 4, muzzle, gunY, 0, 2.85, armor, 14);
-  pushBarrelX(TP, 23.2 - rec, 26.0 - rec, gunY + 0.4, 4.2, 0.85, dark, 8);
+  pushBarrelX(GP, 31.0 - rec, muzzle - 4, gunY, 0, 2.45, base, 14);
+  pushBarrelX(GP, muzzle - 4, muzzle, gunY, 0, 2.85, armor, 14);
+  pushBarrelX(GP, 23.2 - rec, 26.0 - rec, gunY + 0.4, 4.2, 0.85, dark, 8);
 }
 
 // ЗСУ-23-4 «Шилка»: гусеничное шасси, округлая башня, РЛС-тарелка и счетверённая 23-мм пушка
@@ -5617,10 +5688,11 @@ function buildShilkaReal(P, TP, pal, rec) {
     pushLocalBox(TP, 8, 12, 49, 53, Math.min(sd * 15.4, sd * 16.5), Math.max(sd * 15.4, sd * 16.5), dark, dark);
   }
   const gunY = 48.0, muzzle = SH.gunStart + SH.gunLen - rec;
-  pushLocalBox(TP, 10, 15, 43, 53, -6.5, 6.5, base, roof);
+  const GP = gunElevTp(TP, 10.0, gunY);
+  pushLocalBox(GP, 10, 15, 43, 53, -6.5, 6.5, base, roof);
   for (const dy of [-2.4, 2.4]) for (const dz of [-2.4, 2.4]) {
-    pushBarrelX(TP, 13.0 - rec, muzzle - rec, gunY + dy, dz, 0.95, gun, 8);
-    pushBarrelX(TP, 13.0 - rec, 22.0 - rec, gunY + dy, dz, 1.35, dark, 8);
+    pushBarrelX(GP, 13.0 - rec, muzzle - rec, gunY + dy, dz, 0.95, gun, 8);
+    pushBarrelX(GP, 13.0 - rec, 22.0 - rec, gunY + dy, dz, 1.35, dark, 8);
   }
 }
 
@@ -5685,11 +5757,12 @@ function buildGepardReal(P, TP, pal, rec) {
     pushLocalBox(TP, 6, 10, 50, 54, Math.min(sd * 15.5, sd * 16.6), Math.max(sd * 15.5, sd * 16.6), dark, dark);
   }
   const gunY = 49.2, muzzle = SH.gunStart + SH.gunLen - rec;
-  pushLocalBox(TP, 10, 16, 43, 55, -8, 8, base, roof);
+  const GP = gunElevTp(TP, 10.0, gunY);
+  pushLocalBox(GP, 10, 16, 43, 55, -8, 8, base, roof);
   for (const sd of [-1, 1]) {
-    pushBarrelX(TP, 13.0 - rec, muzzle - rec, gunY, sd * 4.4, 1.25, gun, 10);
-    pushBarrelX(TP, 12.0 - rec, 26.0 - rec, gunY, sd * 4.4, 1.9, base, 10);
-    pushBarrelX(TP, muzzle - 8 - rec, muzzle - rec, gunY, sd * 4.4, 1.65, dark, 10);
+    pushBarrelX(GP, 13.0 - rec, muzzle - rec, gunY, sd * 4.4, 1.25, gun, 10);
+    pushBarrelX(GP, 12.0 - rec, 26.0 - rec, gunY, sd * 4.4, 1.9, base, 10);
+    pushBarrelX(GP, muzzle - 8 - rec, muzzle - rec, gunY, sd * 4.4, 1.65, dark, 10);
   }
 }
 
@@ -5726,7 +5799,8 @@ function buildPatriotReal(P, TP, pal, rec) {
   ], armor, dark);
   for (const sd of [-1, 1]) pushLocalBox(P, -49, -45, 0, 17, Math.min(sd * 14.5, sd * 17), Math.max(sd * 14.5, sd * 17), dark, dark);
   const a = 0.55, ca = Math.cos(a), sa = Math.sin(a);
-  const Q = (u, v, z) => TP(-10 + u * ca - v * sa, 25.5 + u * sa + v * ca, z);
+  const GP = gunElevTp(TP, -10, 25.5);
+  const Q = (u, v, z) => GP(-10 + u * ca - v * sa, 25.5 + u * sa + v * ca, z);
   pushLocalBox(TP, -15, -3, 21, 28, -10, 10, dark, dark);
   for (const sd of [-1, 1]) pushLocalBox(Q, -4, 22, -7.2, 7.2, sd * 7.0 - 1.2, sd * 7.0 + 1.2, dark, dark);
   for (const vc of [-4.2, 4.2]) for (const zc of [-4.2, 4.2]) {
@@ -5884,22 +5958,23 @@ function buildRealTank(type, P, TP, pal, rec) {
   const mHH = cfg.bigMantlet ? tH * 0.34 : Math.max(4.5, tH * 0.24);
   const mHW = Math.min(rz * 0.68, cfg.bigMantlet ? rz * 0.74 : rz * 0.55);
   const mX0 = rx * 0.42, mX1 = Math.max(mX0 + 5, gs - 1.5);
+  const GP = gunElevTp(TP, mX0, gunY);
   pushLoft3([
-    boxRingX(TP, mX0, gunY, 0, mHH, mHW, Math.min(mHH, mHW) * 0.35),
-    boxRingX(TP, Math.max(mX0 + 4, mX1 - 3.5), gunY, 0, mHH * 0.88, mHW * 0.86, Math.min(mHH, mHW) * 0.32),
-    boxRingX(TP, mX1, gunY, 0, mHH * 0.60, mHW * 0.56, Math.min(mHH, mHW) * 0.25)
+    boxRingX(GP, mX0, gunY, 0, mHH, mHW, Math.min(mHH, mHW) * 0.35),
+    boxRingX(GP, Math.max(mX0 + 4, mX1 - 3.5), gunY, 0, mHH * 0.88, mHW * 0.86, Math.min(mHH, mHW) * 0.32),
+    boxRingX(GP, mX1, gunY, 0, mHH * 0.60, mHW * 0.56, Math.min(mHH, mHW) * 0.25)
   ], dark, dark);
   const gr = Math.max(2.0, SH.gunW * 0.46);
   const bx0 = Math.min(mX1 - 2, gs - 4) - rec, bx1 = muzzle - rec;
-  pushBarrelX(TP, bx0, Math.min(bx1, bx0 + 11), gunY, 0, gr * 1.32, dark, 10);
-  pushBarrelX(TP, bx0 + 6, bx1, gunY, 0, gr, gun, 10);
+  pushBarrelX(GP, bx0, Math.min(bx1, bx0 + 11), gunY, 0, gr * 1.32, dark, 10);
+  pushBarrelX(GP, bx0 + 6, bx1, gunY, 0, gr, gun, 10);
   if (SH.brake) {
-    pushBarrelX(TP, muzzle - 16 - rec, muzzle - 9 - rec, gunY, 0, gr * 1.62, gun, 10);
-    pushBarrelX(TP, muzzle - 6 - rec, muzzle - rec, gunY, 0, gr * 1.62, gun, 10);
+    pushBarrelX(GP, muzzle - 16 - rec, muzzle - 9 - rec, gunY, 0, gr * 1.62, gun, 10);
+    pushBarrelX(GP, muzzle - 6 - rec, muzzle - rec, gunY, 0, gr * 1.62, gun, 10);
   } else {
-    pushBarrelX(TP, muzzle - 5 - rec, muzzle - rec, gunY, 0, gr * 1.16, gun, 10);
+    pushBarrelX(GP, muzzle - 5 - rec, muzzle - rec, gunY, 0, gr * 1.16, gun, 10);
   }
-  pushBarrelX(TP, mX1 - 1 - rec, Math.min(muzzle - 8, mX1 + 28) - rec, gunY + mHH * 0.22, mHW * 0.42, Math.max(0.9, gr * 0.24), dark, 6);
+  pushBarrelX(GP, mX1 - 1 - rec, Math.min(muzzle - 8, mX1 + 28) - rec, gunY + mHH * 0.22, mHW * 0.42, Math.max(0.9, gr * 0.24), dark, 6);
 }
 
 /* ---------- ИС-3 ---------- */
@@ -6824,7 +6899,10 @@ function pushTank3(t, burnt) {
   const TP = (x, y, z) => [tpx + x * c2 - z * s2, y, tpz + x * s2 + z * c2];
   const rec = (t.recoil || 0) * 8;
   _camo = burnt ? null : { base: pal.base, roof: pal.roof, a: rgbOf(TANKS[type].camoA), b: rgbOf(TANKS[type].camoB) };
+  const prevGunPitch = _gunPitch;
+  _gunPitch = burnt ? 0 : clamp(t.gunPitch || 0, -0.5, 1.25);
   buildRealTank(type, P, TP, pal, rec);
+  _gunPitch = prevGunPitch;
   _camo = null;
 }
 
@@ -7519,10 +7597,11 @@ function render3D() {
     }
   }
   for (const sh of G.shells) {
-    const a = proj3(cam, sh.x, 46, sh.y);
+    const sz = sh.z == null ? 46 : sh.z;
+    const a = proj3(cam, sh.x, sz, sh.y);
     if (!a) continue;
     const sp = Math.hypot(sh.vx, sh.vy) || 1;
-    const b = proj3(cam, sh.x - sh.vx / sp * 36, 46, sh.y - sh.vy / sp * 36);
+    const b = proj3(cam, sh.x - sh.vx / sp * 36, sz - (sh.vz || 0) * 0.02, sh.y - sh.vy / sp * 36);
     ctx.strokeStyle = sh.color;
     ctx.globalAlpha = 0.42; ctx.lineWidth = Math.max(5, 9 * a.k);
     if (b) { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
@@ -7817,7 +7896,7 @@ function resize() {
 
 window.addEventListener('keydown', e => {
   const code = e.code;
-  if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
+  if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'PageUp', 'PageDown'].includes(code)) {
     if (G && (G.state === 'battle' || G.state === 'ending')) e.preventDefault();
   }
   if (code === 'KeyV' && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -7868,8 +7947,10 @@ canvas.addEventListener('mousemove', e => {
     // В 3D-прицеле мышь вращает окуляр: по горизонтали — азимут, по вертикали — вверх/вниз
     if (scopeOn && view3D && G.state === 'battle' && G.player && G.player.alive) {
       const k = 0.0017;
+      const lim = gunPitchLimits(G.player);
       scopeYaw += (e.movementX || 0) * k;
-      scopePitch = clamp(scopePitch - (e.movementY || 0) * k, SCOPE_MIN_PITCH, SCOPE_MAX_PITCH);
+      scopePitch = clamp(scopePitch - (e.movementY || 0) * k, lim.min, lim.max);
+      G.player.gunPitch = clampGunPitch(G.player, scopePitch);
     }
     G.mouse.x = e.clientX; G.mouse.y = e.clientY;
   }
@@ -7884,6 +7965,11 @@ canvas.addEventListener('mousedown', e => {
 });
 window.addEventListener('mouseup', e => { if (e.button === 0 && G) G.fireHeld = false; });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('wheel', e => {
+  if (!G || G.state !== 'battle' || G.bomber || !G.player || !G.player.alive) return;
+  e.preventDefault();
+  changePlayerGunPitch(-Math.sign(e.deltaY) * 0.055);
+}, { passive: false });
 window.addEventListener('resize', resize);
 
 $('btn-start').addEventListener('click', () => openChoice());
