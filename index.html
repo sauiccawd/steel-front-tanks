@@ -1194,6 +1194,23 @@ function buildBackground(seed) {
     x.fillStyle = rng() < 0.5 ? 'rgba(38,50,26,0.28)' : 'rgba(138,148,98,0.20)';
     x.fillRect(rng() * WORLD, rng() * WORLD, s, s * (1 + rng() * 2));
   }
+  // Травяные пучки и мелкие цветы: оживляют поле и обочины дорог
+  for (let i = 0; i < 2600; i++) {
+    const gx = rng() * WORLD, gy = rng() * WORLD;
+    if (Math.abs(gy - WORLD * 0.5) < 70 || Math.abs(gx - WORLD * 0.34) < 56 || Math.abs(gx - WORLD * 0.69) < 52) continue;
+    x.strokeStyle = rng() < 0.55 ? 'rgba(40,58,28,0.45)' : 'rgba(116,134,78,0.38)';
+    x.lineWidth = 1 + rng() * 1.2;
+    const h = 4 + rng() * 7, sway = (rng() - 0.5) * 5;
+    x.beginPath(); x.moveTo(gx, gy); x.quadraticCurveTo(gx + sway * 0.4, gy - h * 0.6, gx + sway, gy - h); x.stroke();
+  }
+  for (let i = 0; i < 420; i++) {
+    const fx = rng() * WORLD, fy = rng() * WORLD;
+    if (Math.abs(fy - WORLD * 0.5) < 66 || Math.abs(fx - WORLD * 0.34) < 52 || Math.abs(fx - WORLD * 0.69) < 48) continue;
+    const fr = 1.6 + rng() * 1.8;
+    x.fillStyle = rng() < 0.5 ? 'rgba(244,232,164,0.82)' : 'rgba(248,244,224,0.82)';
+    x.beginPath(); x.arc(fx, fy, fr, 0, TAU); x.fill();
+    x.fillStyle = 'rgba(220,168,64,0.88)'; x.beginPath(); x.arc(fx, fy, fr * 0.42, 0, TAU); x.fill();
+  }
   for (let i = 0; i < 26; i++) {
     const px = rng() * WORLD, py = rng() * WORLD, r = 14 + rng() * 26;
     const gr = x.createRadialGradient(px, py, r * 0.2, px, py, r);
@@ -2836,6 +2853,10 @@ function render() {
   drawFlashes(ctx);
   drawTexts(ctx);
   ctx.restore();
+  // Мягкая виньетка по краям кадра
+  const vg2 = ctx.createRadialGradient(cw / 2, ch / 2, Math.min(cw, ch) * 0.34, cw / 2, ch / 2, Math.max(cw, ch) * 0.74);
+  vg2.addColorStop(0, 'rgba(0,0,0,0)'); vg2.addColorStop(0.74, 'rgba(8,12,8,0.06)'); vg2.addColorStop(1, 'rgba(6,10,6,0.3)');
+  ctx.fillStyle = vg2; ctx.fillRect(0, 0, cw, ch);
   if (G.state === 'battle') drawCrosshair();
   drawMinimap();
 }
@@ -5347,7 +5368,10 @@ function drawFaces3(cam) {
       const nl = Math.hypot(nx, ny, nz) || 1;
       nx /= nl; ny /= nl; nz /= nl;
     }
-    const k = 0.55 + 0.45 * Math.abs(nx * LIGHT3[0] + ny * LIGHT3[1] + nz * LIGHT3[2]);
+    const ndl = nx * LIGHT3[0] + ny * LIGHT3[1] + nz * LIGHT3[2];
+    const lit = Math.abs(ndl);
+    const skyLit = Math.max(0, ny);
+    const k = 0.50 + 0.42 * lit + 0.14 * skyLit;
     const cs = [];
     let depth = 0, anyFront = false, ySum = 0;
     for (const p of f.pts) {
@@ -5365,7 +5389,11 @@ function drawFaces3(cam) {
     // затенение по высоте: нижние части чуть темнее верхних
     const ao = 0.8 + 0.2 * clamp((ySum / f.pts.length) / 75, 0, 1);
     const kk = k * ao;
-    items.push({ cs, depth: depth / f.pts.length, r: f.rgb[0] * kk, g: f.rgb[1] * kk, b: f.rgb[2] * kk, smooth: !!(f.n || f.soft) });
+    const warm = clamp(lit * 0.75 + skyLit * 0.35, 0, 1);
+    const rr0 = Math.min(255, f.rgb[0] * kk * (1 + 0.07 * warm) + 6 * warm);
+    const gg0 = Math.min(255, f.rgb[1] * kk * (1 + 0.03 * warm) + 2 * warm);
+    const bb0 = Math.min(255, f.rgb[2] * kk * (1 - 0.05 * warm));
+    items.push({ cs, depth: depth / f.pts.length, r: rr0, g: gg0, b: bb0, smooth: !!(f.n || f.soft) });
   }
   items.sort((a, b) => b.depth - a.depth);
   for (const it of items) {
@@ -5412,6 +5440,101 @@ function drawLabelScreen(sx, sy, t) {
   ctx.fillText(t.spec.name, sx, y - 5);
 }
 
+/* ---------- Графические эффекты 3D: спрайты дыма/огня, дальние холмы, трава ---------- */
+let _fxSprites = null;
+function fxSprites() {
+  if (_fxSprites) return _fxSprites;
+  const mk = draw => { const c = document.createElement('canvas'); c.width = 64; c.height = 64; draw(c.getContext('2d')); return c; };
+  const smoke = mk(c => {
+    const g = c.createRadialGradient(32, 32, 2, 32, 32, 32);
+    g.addColorStop(0, 'rgba(232,228,212,0.95)');
+    g.addColorStop(0.35, 'rgba(176,174,160,0.62)');
+    g.addColorStop(0.72, 'rgba(118,118,108,0.25)');
+    g.addColorStop(1, 'rgba(90,90,82,0)');
+    c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+  });
+  const glow = mk(c => {
+    const g = c.createRadialGradient(32, 32, 1, 32, 32, 32);
+    g.addColorStop(0, 'rgba(255,252,232,1)');
+    g.addColorStop(0.24, 'rgba(255,212,122,0.88)');
+    g.addColorStop(0.58, 'rgba(255,140,44,0.34)');
+    g.addColorStop(1, 'rgba(255,90,16,0)');
+    c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+  });
+  _fxSprites = { smoke, glow };
+  return _fxSprites;
+}
+// Дальние холмы и лесополоса на линии горизонта: силуэты следуют за поворотом камеры
+function drawHorizon3(cam, skyBottom) {
+  const focal = Math.max(80, cam.focal);
+  for (let layer = 0; layer < 3; layer++) {
+    ctx.beginPath(); ctx.moveTo(0, skyBottom + 1);
+    for (let x = 0; x <= cw + 8; x += 8) {
+      const ang = Math.atan((x - cw / 2) / focal) + cam.yaw;
+      let h;
+      if (layer === 2) {
+        const clump = 0.55 + 0.45 * Math.sin(ang * 6.3 + 1.2);
+        const jag = Math.pow(Math.abs(Math.sin(ang * 54 + Math.sin(ang * 13) * 1.8)), 0.55);
+        h = 2 + 12 * clump * jag + 2.5 * Math.abs(Math.sin(ang * 21));
+      } else {
+        const base = layer === 0 ? 14 : 7, amp = layer === 0 ? 17 : 12;
+        h = base + amp * (Math.sin(ang * (layer === 0 ? 2.4 : 4.1) + layer * 1.9) * 0.55 + Math.sin(ang * (layer === 0 ? 5.3 : 9.7) + 0.8) * 0.28 + Math.sin(ang * 0.7 + layer) * 0.35);
+      }
+      ctx.lineTo(x, skyBottom - Math.max(0, h));
+    }
+    ctx.lineTo(cw + 8, skyBottom + 1); ctx.closePath();
+    ctx.globalAlpha = layer === 0 ? 0.5 : layer === 1 ? 0.72 : 0.88;
+    ctx.fillStyle = layer === 0 ? '#7b8d87' : layer === 1 ? '#596b5e' : '#3d4f3d';
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  if (skyBottom > 40) {
+    const hz = ctx.createLinearGradient(0, skyBottom - 84, 0, skyBottom + 4);
+    hz.addColorStop(0, 'rgba(236,214,172,0)'); hz.addColorStop(1, 'rgba(236,214,172,0.22)');
+    ctx.fillStyle = hz; ctx.fillRect(0, skyBottom - 84, cw, 88);
+  }
+}
+// Трава и цветы на земле рядом с камерой: оживляют плоские тайлы
+function drawGroundDetails3(cam, tx0, tz0) {
+  const GS = 86, R = 1150, mid2 = WORLD / 2, rx1 = WORLD * 0.34, rx2 = WORLD * 0.69;
+  const gx0 = Math.floor((tx0 - R) / GS) * GS, gz0 = Math.floor((tz0 - R) / GS) * GS;
+  ctx.lineCap = 'round';
+  for (let gx = gx0; gx <= tx0 + R; gx += GS) {
+    for (let gz = gz0; gz <= tz0 + R; gz += GS) {
+      const h = (((gx / GS) * 73856093) ^ ((gz / GS) * 19349663)) >>> 0;
+      if ((h % 5) !== 0) continue;
+      const px = gx + 8 + ((h >> 3) % 64), pz = gz + 8 + ((h >> 9) % 64);
+      if (Math.abs(px - tx0) > R || Math.abs(pz - tz0) > R) continue;
+      if (Math.abs(pz - mid2) < 72 || Math.abs(px - rx1) < 62 || Math.abs(px - rx2) < 58) continue;
+      const b = proj3(cam, px, 1.2, pz);
+      if (!b || b.x < -24 || b.x > cw + 24 || b.y < 0 || b.y > ch + 10) continue;
+      const fade = clamp(1 - Math.hypot(px - cam.cx, pz - cam.cz) / 1600, 0.12, 1);
+      if ((h % 37) === 0) {
+        const sr = clamp(b.k * 4.2, 1.1, 4.2);
+        ctx.globalAlpha = 0.82 * fade;
+        ctx.fillStyle = (h & 1) ? '#f4e7a4' : '#f8f4e2';
+        ctx.beginPath(); ctx.arc(b.x, b.y - 2, sr, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(224,170,60,0.9)';
+        ctx.beginPath(); ctx.arc(b.x, b.y - 2, sr * 0.42, 0, TAU); ctx.fill();
+      } else {
+        ctx.globalAlpha = 0.7 * fade;
+        ctx.strokeStyle = (h & 2) ? '#3c5a25' : '#55742f';
+        ctx.lineWidth = clamp(b.k * 2.3, 0.8, 2.4);
+        const len = clamp(b.k * 27, 4, 25) * (0.72 + ((h >> 4) % 7) / 14);
+        const sway = ((h >> 7) % 9) - 4;
+        ctx.beginPath();
+        for (let j = -1; j <= 1; j++) {
+          const off = j * clamp(b.k * 4.2, 1.2, 4.6);
+          ctx.moveTo(b.x + off, b.y);
+          ctx.quadraticCurveTo(b.x + off + sway * 0.35 * b.k, b.y - len * 0.55, b.x + off + sway * b.k + j * 2, b.y - len);
+        }
+        ctx.stroke();
+      }
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
 function render3D() {
   const cam = getCam3();
   const c3 = G.cam3;
@@ -5424,17 +5547,21 @@ function render3D() {
   const skyBottom = clamp(horizonY, 0, ch);
   if (skyBottom > 0) {
     const sky = ctx.createLinearGradient(0, 0, 0, Math.max(80, skyBottom));
-    sky.addColorStop(0, '#1b2537'); sky.addColorStop(0.42, '#44566a');
-    sky.addColorStop(0.78, '#8c9b98'); sky.addColorStop(1, '#d9cfa6');
+    sky.addColorStop(0, '#111d33'); sky.addColorStop(0.34, '#314f70');
+    sky.addColorStop(0.64, '#7d97a0'); sky.addColorStop(0.86, '#cdb78f');
+    sky.addColorStop(1, '#f0d59d');
     ctx.fillStyle = sky; ctx.fillRect(0, 0, cw, skyBottom + 1);
     // облака: мягкие вытянутые пятна, слегка плывущие при повороте камеры
     const span = cw + 560;
-    for (let i = 0; i < 6; i++) {
-      const x = ((i * 331 + 140 - cam.yaw * 190) % span + span) % span - 280;
-      const y = skyBottom * (0.14 + 0.12 * ((i * 37) % 5));
-      const rx = 130 + (i * 53) % 120, ry = 15 + (i * 17) % 11;
+    for (let i = 0; i < 8; i++) {
+      const x = ((i * 277 + 120 - cam.yaw * 190) % span + span) % span - 280;
+      const y = skyBottom * (0.10 + 0.105 * ((i * 37) % 6));
+      const rx = 120 + (i * 61) % 150, ry = 13 + (i * 17) % 12;
+      const warm = clamp(y / Math.max(1, skyBottom), 0, 1);
       const g2 = ctx.createRadialGradient(x, y, 2, x, y, rx);
-      g2.addColorStop(0, 'rgba(220,226,220,0.22)'); g2.addColorStop(0.6, 'rgba(220,226,220,0.09)'); g2.addColorStop(1, 'rgba(220,226,220,0)');
+      g2.addColorStop(0, 'rgba(' + (216 + warm * 20 | 0) + ',' + (222 - warm * 4 | 0) + ',' + (220 - warm * 30 | 0) + ',0.24)');
+      g2.addColorStop(0.6, 'rgba(' + (216 + warm * 24 | 0) + ',' + (214 - warm * 8 | 0) + ',' + (204 - warm * 34 | 0) + ',0.09)');
+      g2.addColorStop(1, 'rgba(220,220,220,0)');
       ctx.save(); ctx.translate(x, y); ctx.scale(1, ry / rx);
       ctx.fillStyle = g2; ctx.beginPath(); ctx.arc(0, 0, rx, 0, TAU); ctx.fill();
       ctx.restore();
@@ -5455,8 +5582,13 @@ function render3D() {
       dg.addColorStop(0, 'rgba(255,252,236,1)'); dg.addColorStop(0.6, 'rgba(255,236,180,0.9)'); dg.addColorStop(1, 'rgba(255,220,150,0)');
       ctx.fillStyle = dg; ctx.beginPath(); ctx.arc(sx0, sy0 - dr * 0.5, dr, 0, TAU); ctx.fill();
     }
+    // Дальние холмы и лесополоса на линии горизонта
+    drawHorizon3(cam, skyBottom);
   }
-  ctx.fillStyle = 'rgb(92,102,68)';
+  // Плавный переход от дымки горизонта к дальнему полю
+  const gGround = ctx.createLinearGradient(0, skyBottom, 0, Math.min(ch, skyBottom + Math.max(160, ch * 0.5)));
+  gGround.addColorStop(0, '#8b947c'); gGround.addColorStop(0.35, '#768063'); gGround.addColorStop(1, '#5c6644');
+  ctx.fillStyle = gGround;
   ctx.fillRect(0, skyBottom, cw, ch - skyBottom);
 
   // 2. Земля: тайлы с разбросом оттенка, дороги, декор, подпалины, следы и тени
@@ -5484,6 +5616,9 @@ function render3D() {
   fillWorldPoly(cam, [[-500, 0.85, mid - 30], [WORLD + 500, 0.85, mid - 30], [WORLD + 500, 0.85, mid - 18], [-500, 0.85, mid - 18]], [148, 134, 100], { alpha: 0.32 });
   fillWorldPoly(cam, [[-500, 0.85, mid + 18], [WORLD + 500, 0.85, mid + 18], [WORLD + 500, 0.85, mid + 30], [-500, 0.85, mid + 30]], [148, 134, 100], { alpha: 0.32 });
   fillWorldPoly(cam, [[-500, 0.85, mid - 10], [WORLD + 500, 0.85, mid - 10], [WORLD + 500, 0.85, mid + 10], [-500, 0.85, mid + 10]], [140, 126, 92], { alpha: 0.3 });
+
+  // Трава и цветы на земле рядом с камерой
+  drawGroundDetails3(cam, tx0, tz0);
 
   // Декор земли: пятна грунта, воронки и пучки травы
   if (G.decals) {
@@ -5540,6 +5675,19 @@ function render3D() {
     ]);
     fillWorldPoly(cam, hull.map(q => [q[0], 0.5, q[1]]), [16, 20, 12], { alpha: 0.26 });
   }
+  // Мягкие тени кустов, камней и ящиков
+  for (const b of G.bushes) {
+    if (b.dead || Math.abs(b.x - tx0) > 1600 || Math.abs(b.y - tz0) > 1600) continue;
+    fillWorldPoly(cam, ellipsePts3(b.x + b.r * 0.3, b.y - b.r * 0.2, b.r * 1.12, b.r * 0.74, 10, 0.3), [14, 20, 12], { alpha: 0.22 });
+  }
+  for (const o of G.obstacles) {
+    if (o.dead || Math.abs(o.x - tx0) > 1600 || Math.abs(o.y - tz0) > 1600) continue;
+    if (o.type === 'circle' && o.kind === 'rock') {
+      fillWorldPoly(cam, ellipsePts3(o.x + o.r * 0.34, o.y - o.r * 0.22, o.r * 1.2, o.r * 0.82, 10, 0.2), [14, 18, 12], { alpha: 0.24 });
+    } else if (o.type === 'rect' && o.kind === 'crate') {
+      fillWorldPoly(cam, [[o.x - o.w / 2 + 8, 0.5, o.y - o.h / 2 - 4], [o.x + o.w / 2 + 8, 0.5, o.y - o.h / 2 - 4], [o.x + o.w / 2 + 8, 0.5, o.y + o.h / 2 - 4], [o.x - o.w / 2 + 8, 0.5, o.y + o.h / 2 - 4]], [16, 18, 12], { alpha: 0.22 });
+    }
+  }
 
   // 3. Тени и командные кольца танков
   const ringCol = t => t.isPlayer ? [255, 207, 90] : t.team === 'ally' ? [143, 191, 77] : [224, 83, 60];
@@ -5550,7 +5698,8 @@ function render3D() {
     const d2 = (t.x - tx0) * (t.x - tx0) + (t.y - tz0) * (t.y - tz0);
     if (d2 > far2) continue;
     const r = t.spec.radius;
-    fillWorldPoly(cam, ellipsePts3(t.x + r * 0.32, t.y - r * 0.2, r * 1.12, r * 0.9, 14, 0.2), [0, 0, 0], { fog: false, alpha: 0.3 });
+    fillWorldPoly(cam, ellipsePts3(t.x + r * 0.36, t.y - r * 0.22, r * 1.28, r * 1.02, 14, 0.2), [0, 0, 0], { fog: false, alpha: 0.16 });
+    fillWorldPoly(cam, ellipsePts3(t.x + r * 0.28, t.y - r * 0.18, r * 0.95, r * 0.75, 14, 0.2), [0, 0, 0], { fog: false, alpha: 0.27 });
     ringGround3(cam, t.x, t.y, r + 9, ringCol(t), t.isPlayer ? 4 : 3, t.isPlayer ? 0.95 : 0.72);
   }
   for (const w of G.wrecks) {
@@ -5594,8 +5743,9 @@ function render3D() {
     const q = proj3(cam, p.x, h, p.y);
     if (!q) continue;
     if (p.type === 'smoke') {
-      ctx.globalAlpha = al * 0.36; ctx.fillStyle = '#3a3a36';
-      ctx.beginPath(); ctx.arc(q.x, q.y, Math.max(1, p.size * q.k), 0, TAU); ctx.fill();
+      const rr = Math.max(2.2, p.size * q.k * 2.15);
+      ctx.globalAlpha = Math.min(0.82, al * 0.6);
+      ctx.drawImage(fxSprites().smoke, q.x - rr, q.y - rr, rr * 2, rr * 2);
     } else if (p.type === 'leaf') {
       ctx.globalAlpha = al; ctx.fillStyle = al > 0.5 ? '#5b8a44' : '#3f6a32';
       const s = Math.max(1.5, p.size * q.k);
@@ -5616,8 +5766,11 @@ function render3D() {
     if (!q) continue;
     if (p.type === 'fire') {
       const rad = Math.max(1, p.size * q.k);
-      ctx.globalAlpha = al * 0.85; ctx.fillStyle = al > 0.55 ? '#ffcf78' : '#ff7a2a';
-      ctx.beginPath(); ctx.arc(q.x, q.y, rad * (0.4 + al * 0.6), 0, TAU); ctx.fill();
+      const gr = rad * 2.7;
+      ctx.globalAlpha = al * 0.5;
+      ctx.drawImage(fxSprites().glow, q.x - gr, q.y - gr, gr * 2, gr * 2);
+      ctx.globalAlpha = al * 0.85; ctx.fillStyle = al > 0.55 ? '#fff0bd' : '#ff8a30';
+      ctx.beginPath(); ctx.arc(q.x, q.y, rad * (0.35 + al * 0.55), 0, TAU); ctx.fill();
     } else {
       const tail = proj3(cam, p.x - p.vx * 0.03, 42, p.y - p.vy * 0.03);
       ctx.globalAlpha = al; ctx.strokeStyle = '#ffdf8a'; ctx.lineWidth = Math.max(1, p.size * q.k);
@@ -5663,8 +5816,26 @@ function render3D() {
     }
     ctx.restore();
   }
+  // Тёплые пылинки в вечернем свете — придают воздуху глубину
+  for (let i = 0; i < 22; i++) {
+    const tt = (G.time || 0) * 0.35 + i * 1.93;
+    const ang = i * 1.73 + (G.cam3 && G.cam3.yaw || 0) * 0.65;
+    const rr = 190 + ((i * 137) % 640);
+    const px = cam.cx + Math.cos(ang) * rr + Math.sin(tt) * 26;
+    const pz = cam.cz + Math.sin(ang) * rr * 0.82 + Math.cos(tt * 0.8) * 22;
+    const py = 26 + ((i * 53) % 140) + Math.sin(tt * 1.3 + i) * 12;
+    const q = proj3(cam, px, py, pz);
+    if (!q) continue;
+    ctx.globalAlpha = 0.15;
+    ctx.fillStyle = '#ffe4a8';
+    ctx.beginPath(); ctx.arc(q.x, q.y, Math.max(0.8, q.k * 2.2), 0, TAU); ctx.fill();
+  }
   ctx.restore();
   ctx.globalAlpha = 1;
+  // Мягкая виньетка и тёплый закатный тон по краям кадра
+  const vg3 = ctx.createRadialGradient(cw * 0.5, ch * 0.46, Math.min(cw, ch) * 0.28, cw * 0.5, ch * 0.5, Math.max(cw, ch) * 0.74);
+  vg3.addColorStop(0, 'rgba(0,0,0,0)'); vg3.addColorStop(0.7, 'rgba(8,10,8,0.05)'); vg3.addColorStop(1, 'rgba(8,10,8,0.34)');
+  ctx.fillStyle = vg3; ctx.fillRect(0, 0, cw, ch);
   for (const t of G.texts) {
     const al = clamp(t.life / t.max, 0, 1);
     const q = proj3(cam, t.x, 100, t.y);
