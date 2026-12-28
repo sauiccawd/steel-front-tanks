@@ -429,6 +429,109 @@ let scopePitch = -0.06; // наклон прицела: плюс — вверх,
 const SCOPE_FOV = 15, SCOPE_MIN_PITCH = -0.42, SCOPE_MAX_PITCH = 0.58, SCOPE_ZOOM_2D = 2;
 let dpr = 1, cw = window.innerWidth, ch = window.innerHeight;
 
+/* ================= Яндекс Игры: SDK, загрузка и пауза ================= */
+// SDK Яндекса подключается динамически относительным путём /sdk.js (способ из документации)
+// и инициализируется через YaGames.init(). Вне платформы скрипт недоступен, window.YaGames
+// отсутствует, поэтому вызовы SDK превращаются в безопасные пустышки.
+const YaPlatform = {
+  sdk: null,
+  initing: false,
+  loading: false,
+  menuReady: false,
+  readyCalled: false,
+  gameplayOn: false,
+  pausedByPlatform: false,
+  autoResume: false, // бой остановлен потерей фокуса/платформой — возобновляем по game_api_resume
+  init() {
+    if (this.sdk || this.initing) return;
+    const yg = window.YaGames;
+    if (!yg || typeof yg.init !== 'function') { this.loadSdk(); return; }
+    this.initing = true;
+    try {
+      Promise.resolve(yg.init()).then(ysdk => {
+        this.initing = false;
+        if (!ysdk) return;
+        this.sdk = ysdk;
+        this.bindEvents(ysdk);
+        this.flushReady();
+        this.syncGameplay();
+      }).catch(() => { this.initing = false; });
+    } catch (e) { this.initing = false; }
+  },
+  loadSdk() {
+    if (this.loading || this.sdk) return;
+    // SDK доступен только на площадке Яндекс Игр; локальный файл и GitHub Pages не трогаем.
+    const host = (location.hostname || '').toLowerCase();
+    if (!/(^|\.)(yandex\.(ru|net|com|by|kz|ua|uz|com\.tr)|ya\.ru)$/.test(host)) return;
+    this.loading = true;
+    try {
+      const s = document.createElement('script');
+      s.src = '/sdk.js';
+      s.async = true;
+      s.onload = () => { this.loading = false; this.init(); };
+      s.onerror = () => { this.loading = false; };
+      document.head.appendChild(s);
+    } catch (e) { this.loading = false; }
+  },
+  bindEvents(ysdk) {
+    try {
+      if (typeof ysdk.on !== 'function') return;
+      ysdk.on('game_api_pause', () => this.onPause());
+      ysdk.on('game_api_resume', () => this.onResume());
+    } catch (e) {}
+  },
+  // LoadingAPI.ready() — только когда игра действительно готова: меню построено и первый кадр отрисован
+  markReady() {
+    this.menuReady = true;
+    this.flushReady();
+  },
+  flushReady() {
+    if (this.readyCalled || !this.sdk || !this.menuReady) return;
+    this.readyCalled = true;
+    try {
+      const api = this.sdk.features && this.sdk.features.LoadingAPI;
+      if (api && typeof api.ready === 'function') api.ready();
+    } catch (e) {}
+  },
+  // Разметка геймплея: активный геймплей только пока идёт бой и платформа не поставила паузу
+  syncGameplay() {
+    if (!this.sdk) return;
+    const active = !!G && G.state === 'battle' && !this.pausedByPlatform;
+    if (active === this.gameplayOn) return;
+    this.gameplayOn = active;
+    try {
+      const api = this.sdk.features && this.sdk.features.GameplayAPI;
+      if (api) {
+        if (active && typeof api.start === 'function') api.start();
+        else if (!active && typeof api.stop === 'function') api.stop();
+      }
+    } catch (e) {}
+  },
+  // Платформа просит поставить игру на паузу (реклама, сворачивание окна, другая вкладка)
+  onPause() {
+    this.pausedByPlatform = true;
+    keys.clear();
+    if (G) {
+      G.fireHeld = false;
+      if (G.state === 'battle' && !isOnlineBattle()) {
+        this.autoResume = true;
+        togglePause();
+      }
+    }
+    audio.pause();
+    this.syncGameplay();
+  },
+  onResume() {
+    this.pausedByPlatform = false;
+    if (this.autoResume && G && G.state === 'paused' && !isOnlineBattle()) {
+      this.autoResume = false;
+      togglePause();
+    }
+    audio.resume();
+    this.syncGameplay();
+  }
+};
+
 /* ================= Характеристики танков ================= */
 const TANK_ORDER = ['ms1', 't26', 'kv1', 'kv2', 't34', 't70', 'is2', 't44', 'is3', 'pz2', 'pz3', 'pz4', 'panther', 'tiger1', 'leopard', 'maus', 'tiger2', 'm3stuart', 'chaffee', 'm18', 'm4', 'm6', 'sherman', 'firefly', 'm26'];
 const TANKS = {
@@ -834,6 +937,8 @@ const audio = {
       this.noiseBuf = buf;
     } catch (e) { this.ctx = null; }
   },
+  pause() { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); },
+  resume() { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); },
   ok() { return this.ctx && this.enabled && this.noiseBuf && this.ctx.state !== 'closed'; },
   noise(dur, cutoff, vol, q) {
     if (!this.ok() || vol <= 0.01) return;
@@ -2814,6 +2919,8 @@ function setState(s) {
   document.body.classList.toggle('playing', s === 'battle');
   const hv = $('hit-vignette');
   if (hv && s !== 'battle') hv.style.opacity = '0';
+  if (s !== 'paused') YaPlatform.autoResume = false;
+  YaPlatform.syncGameplay();
 }
 
 function isOnlineBattle() { return !!(G && G.net && G.net.online); }
@@ -2869,8 +2976,11 @@ function togglePause() {
     setState('paused');
     keys.clear();
     G.fireHeld = false;
+    audio.pause();
   } else if (G.state === 'paused') {
+    YaPlatform.autoResume = false;
     setState('battle');
+    audio.resume();
     lastT = performance.now();
   }
 }
@@ -5813,7 +5923,10 @@ window.addEventListener('blur', () => {
   keys.clear();
   if (G) {
     G.fireHeld = false;
-    if (G.state === 'battle' && !isOnlineBattle()) togglePause();
+    if (G.state === 'battle' && !isOnlineBattle()) {
+      YaPlatform.autoResume = true;
+      togglePause();
+    }
   }
 });
 
@@ -5895,12 +6008,19 @@ buildMenu();
 syncViewButton();
 setState('menu');
 requestAnimationFrame(loop);
+render(); // первый кадр меню отрисован — игра готова к взаимодействию
+YaPlatform.init();
+YaPlatform.markReady();
 
 // Небольшой отладочный интерфейс (используется при проверке игры)
 window.__steelFront = {
   get game() { return G; },
   startBattle, selectTank, TANKS, toggleView,
   get view3D() { return view3D; },
+  platform: {
+    get state() { return { sdk: !!YaPlatform.sdk, ready: YaPlatform.readyCalled, gameplay: YaPlatform.gameplayOn, pausedByPlatform: YaPlatform.pausedByPlatform }; },
+    init: () => YaPlatform.init()
+  },
   scope: {
     toggle: toggleScope,
     get state() { return { on: scopeOn, yaw: scopeYaw, pitch: scopePitch, fov: SCOPE_FOV, zoom2d: SCOPE_ZOOM_2D }; },
