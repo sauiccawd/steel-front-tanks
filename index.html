@@ -4720,10 +4720,144 @@ function buildKV2Real(P, TP, pal, rec) {
   addFace(bore, [14, 15, 13]);
 }
 
+// Т-44 по эталонным фото: низкий литой корпус с наклонными бортами, округлая башня с кормовым свесом,
+// 5 крупных опорных катков без поддерживающих роликов, длинная 85-мм пушка без дульного тормоза,
+// бортовые топливные баки на задних крыльях и запасные траки на кормовой плите
+function buildT44Real(P, TP, pal, rec) {
+  const SH = SHAPES.t44;
+  const half = SH.len / 2;
+  const hw = hullWidth('t44');
+  const w = SH.wid / 2;
+  const base = pal.base, roof = pal.roof, dark = pal.dark, gun = pal.gun, armor = pal.armor, wheelCol = pal.wheel;
+  const hole = [22, 24, 20];
+
+  // Ходовая часть: 5 крупных опорных катков, направляющее колесо и ведущая звёздочка
+  const wr = 8.35, wCy = 10.6;
+  const roadXs = [-27, -13.5, 0, 13.5, 27];
+  for (const sd of [-1, 1]) {
+    const loop = [[-53.5, 12.5], [-51.5, 18.5], [-45, 21.4], [-32, 22.0], [32, 22.0], [45, 21.4], [51.5, 18.5], [53.5, 12.5], [51.0, 5.2], [44, 1.5], [24, 0.6], [0, 0.4], [-24, 0.6], [-44, 1.5], [-51.0, 5.2]];
+    const zi = hw - 1.0, zo = w - 1.2;
+    extrudeLoop(P, loop, Math.min(sd * zi, sd * zo), Math.max(sd * zi, sd * zo), pal.track, [34, 36, 30]);
+    const zIn = sd * (w - 3.7), zOut = sd * (w + 0.2);
+    for (const wx of roadXs) pushT34Wheel(P, wx, wCy, zIn, zOut, wr, wheelCol, armor, hole);
+    pushT34Wheel(P, half - 10.5, 11.6, zIn, zOut, 8.0, wheelCol, armor, hole);
+    pushT34Wheel(P, -half + 10.2, 11.9, zIn, zOut, 8.7, wheelCol, armor, hole);
+    // широкие крылья с отбортовкой и наклонными грязевыми щитками
+    const fz0 = Math.min(sd * (hw - 1.8), sd * (w + 1.6)), fz1 = Math.max(sd * (hw - 1.8), sd * (w + 1.6));
+    pushLocalBox(P, -half + 1, half - 2, 19.2, 22.0, fz0, fz1, base, roof);
+    const lz0 = Math.min(sd * (w + 0.8), sd * (w + 1.8)), lz1 = Math.max(sd * (w + 0.8), sd * (w + 1.8));
+    pushLocalBox(P, -half + 1, half - 2, 21.2, 22.6, lz0, lz1, base, roof);
+    addFace([P(half - 2, 22.0, fz0), P(half - 2, 22.0, fz1), P(half + 2.2, 15.8, fz1), P(half + 2.2, 15.8, fz0)], base);
+    addFace([P(-half + 1, 22.0, fz0), P(-half + 1, 22.0, fz1), P(-half - 2.2, 15.8, fz1), P(-half - 2.2, 15.8, fz0)], base);
+    // передний ящик ЗИП на крыле
+    const bz0 = Math.min(sd * (w - 10.5), sd * (w - 3.5)), bz1 = Math.max(sd * (w - 10.5), sd * (w - 3.5));
+    pushLocalBox(P, 27, 41, 22.0, 24.8, bz0, bz1, dark, roof);
+    // длинный бортовой топливный бак на заднем крыле с хомутами и торцевой крышкой
+    const dy = 26.5, dz = sd * (w - 5.2);
+    pushBarrelX(P, -45, -18, dy, dz, 4.7, base, 14);
+    for (const sx of [-41.5, -36.0, -26.5, -21.0]) pushBarrelX(P, sx - 0.8, sx + 0.8, dy, dz, 4.95, dark, 14);
+    pushBarrelX(P, -45.7, -44.8, dy, dz, 3.0, dark, 12);
+    pushBarrelX(P, -46.2, -45.6, dy, dz, 1.7, armor, 10);
+  }
+
+  // Литой корпус с наклонными бортами и обтекаемым носом
+  const wBot = hw * 0.86, wSide = hw * 1.0, wUp = hw * 0.93, wTop = hw * 0.82;
+  const sect = (x, yb, yt, k) => hullSection(P, x, yb, yt, wBot * k, wSide * k, wUp * k, wTop * k);
+  const rings = [
+    sect(-half + 2, 12, 38.5, 0.92),
+    sect(-half * 0.35, 10.5, 41.5, 1.0),
+    sect(32, 10.5, 41.5, 1.0),
+    sect(half - 1, 20.5, 28.5, 0.88)
+  ];
+  pushLoft3(rings, base, base);
+  addFace(rings[0].slice(), base);
+
+  // Детали корпуса: люк водителя, фара, гудок, крюки, поручни, жалюзи и запасные траки на корме
+  const glY = x => 41.5 - 0.65 * (x - 32);
+  addFace([P(36.0, glY(36.0) + 0.5, -9.0), P(43.5, glY(43.5) + 0.5, -9.0), P(43.5, glY(43.5) + 0.5, 2.5), P(36.0, glY(36.0) + 0.5, 2.5)], roof);
+  addFace([P(37.5, glY(37.5) + 0.65, -6.5), P(40.5, glY(40.5) + 0.65, -6.5), P(40.5, glY(40.5) + 0.65, -2.0), P(37.5, glY(37.5) + 0.65, -2.0)], dark);
+  pushLocalBox(P, 45.5, 48.5, 22.0, 24.8, 25.0, 28.2, dark, dark);
+  pushBarrelX(P, 47.0, 50.8, 25.0, 26.6, 2.7, LAMP_RGB, 12);
+  pushLocalBox(P, 45.0, 48.0, 22.0, 24.2, -28.2, -25.0, dark, dark);
+  pushBarrelX(P, 46.5, 49.3, 23.4, -26.6, 1.9, dark, 10);
+  for (const sd of [-1, 1]) {
+    pushLocalBox(P, 50.0, 53.2, 16.5, 21.0, Math.min(sd * 14.5 - 1.8, sd * 14.5 + 1.8), Math.max(sd * 14.5 - 1.8, sd * 14.5 + 1.8), dark, dark);
+    pushLocalBox(P, -12, 22, 31.5, 32.5, Math.min(sd * 23.5, sd * 24.4), Math.max(sd * 23.5, sd * 24.4), dark, dark);
+    pushLocalBox(P, 27, 32, 33.0, 36.2, Math.min(sd * 21.8, sd * 22.7), Math.max(sd * 21.8, sd * 22.7), dark, roof);
+    // группы запасных траков на кормовой плите
+    for (const cy of [24.5, 31.5]) {
+      const tz0 = Math.min(sd * 8.5 - 5.0, sd * 8.5 + 5.0), tz1 = Math.max(sd * 8.5 - 5.0, sd * 8.5 + 5.0);
+      pushLocalBox(P, -52.2, -50.8, cy - 2.4, cy + 2.4, tz0, tz1, dark, dark);
+      pushLocalBox(P, -52.35, -51.8, cy - 1.2, cy + 1.2, tz0 + 1.0, tz1 - 1.0, armor, armor);
+    }
+  }
+  // жалюзи моторного отделения
+  pushLocalBox(P, -47, -27, 41.55, 42.3, -16.5, -2.0, dark, dark);
+  pushLocalBox(P, -47, -27, 41.55, 42.3, 2.0, 16.5, dark, dark);
+  pushLocalBox(P, -50, -47, 41.55, 42.1, -17, 17, base, roof);
+
+  // Округлая литая башня с кормовым свесом
+  const tOff = -1.5, tn = 20, phase = Math.PI / tn;
+  pushLoft3([
+    superRing(TP, tOff, 40.2, 0, 23.0, 19.8, tn, 2.7, phase),
+    superRing(TP, tOff, 42.0, 0, 22.8, 19.5, tn, 2.7, phase)
+  ], dark, roof);
+  pushLoft3([
+    superRing(TP, tOff, 41.0, 0, 22.4, 19.2, tn, 2.7, phase),
+    superRing(TP, tOff, 45.0, 0, 23.4, 20.2, tn, 2.8, phase),
+    superRing(TP, tOff - 0.1, 52.5, 0, 22.2, 19.2, tn, 2.75, phase),
+    superRing(TP, tOff - 0.7, 57.8, 0, 18.2, 15.8, tn, 2.6, phase),
+    superRing(TP, tOff - 1.1, 60.2, 0, 13.0, 11.5, tn, 2.5, phase)
+  ], base, roof);
+
+  // крыша башни: командирская башенка, люк заряжающего, перископ, вентиляция и антенна
+  pushLoft3([
+    superRing(TP, -8, 59.9, -7.5, 5.8, 5.4, 14, 2.4, 0),
+    superRing(TP, -8, 61.7, -7.5, 5.3, 4.9, 14, 2.4, 0),
+    superRing(TP, -8, 62.8, -7.5, 3.7, 3.4, 14, 2.2, 0)
+  ], roof, roof);
+  pushLoft3([
+    superRing(TP, -3, 59.8, 8.0, 4.8, 4.5, 14, 2.4, 0),
+    superRing(TP, -3, 61.0, 8.0, 4.4, 4.1, 14, 2.4, 0)
+  ], roof, roof);
+  pushLoft3([
+    superRing(TP, -15, 59.7, 1.5, 3.2, 3.1, 10, 2.2, 0),
+    superRing(TP, -15, 61.2, 1.5, 2.6, 2.5, 10, 2.2, 0)
+  ], roof, roof);
+  pushLocalBox(TP, 5, 10, 59.0, 61.0, -3.0, 2.0, dark, roof);
+  pushLocalBox(TP, -17.5, -16.7, 59.0, 84.0, 8.6, 9.4, dark, dark);
+
+  // боковые детали башни: поручень, смотровой прибор и кормовой лючок
+  for (const sd of [-1, 1]) {
+    pushLocalBox(TP, -12, 2, 50.2, 51.2, Math.min(sd * 19.9, sd * 21.0), Math.max(sd * 19.9, sd * 21.0), dark, dark);
+    pushLocalBox(TP, -12, -10.8, 49.6, 51.8, Math.min(sd * 18.6, sd * 20.1), Math.max(sd * 18.6, sd * 20.1), dark, dark);
+    pushLocalBox(TP, 0.8, 2, 49.6, 51.8, Math.min(sd * 18.6, sd * 20.1), Math.max(sd * 18.6, sd * 20.1), dark, dark);
+    pushLocalBox(TP, 7, 10, 53.8, 56.4, Math.min(sd * 17.6, sd * 18.5), Math.max(sd * 17.6, sd * 18.5), dark, dark);
+  }
+  pushLocalBox(TP, -24.8, -23.2, 44, 53, -6.5, 6.5, dark, dark);
+  addFace([TP(-24.95, 45.5, -5.2), TP(-24.95, 45.5, 5.2), TP(-24.95, 51.5, 5.2), TP(-24.95, 51.5, -5.2)], base);
+  pushBarrelX(TP, -25.6, -23.8, 48.5, 0, 2.6, dark, 10);
+
+  // Обтекаемая маска и длинная 85-мм пушка без дульного тормоза
+  const gunY = 51.0;
+  pushLoft3([
+    roundRingX(TP, 14.2, gunY, 0, 6.4, 7.8, 14, 2.6),
+    roundRingX(TP, 18.2, gunY, 0, 7.1, 8.6, 14, 2.6),
+    roundRingX(TP, 21.8, gunY, 0, 6.6, 8.0, 14, 2.5),
+    roundRingX(TP, 23.6, gunY, 0, 5.2, 6.4, 14, 2.4)
+  ], base, roof);
+  pushBarrelX(TP, 21.0 - rec, 33.0 - rec, gunY, 0, 3.25, base, 14);
+  const muzzle = SH.gunStart + SH.gunLen - rec;
+  pushBarrelX(TP, 31.0 - rec, muzzle - 4, gunY, 0, 2.45, base, 14);
+  pushBarrelX(TP, muzzle - 4, muzzle, gunY, 0, 2.85, armor, 14);
+  pushBarrelX(TP, 23.2 - rec, 26.0 - rec, gunY + 0.4, 4.2, 0.85, dark, 8);
+}
+
 function buildRealTank(type, P, TP, pal, rec) {
   if (type === 'ms1') { buildMS1Real(P, TP, pal, rec); return; }
   if (type === 't34') { buildT34Real(P, TP, pal, rec); return; }
   if (type === 'kv2') { buildKV2Real(P, TP, pal, rec); return; }
+  if (type === 't44') { buildT44Real(P, TP, pal, rec); return; }
   const cfg = Object.assign({}, REAL_DEF, REAL_TANK[type] || {});
   const SH = SHAPES[type];
   const half = SH.len / 2;
