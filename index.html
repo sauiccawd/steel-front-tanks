@@ -270,6 +270,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:2px 6px;border
       <button id="btn-online" class="btn-ghost btn-online" type="button">Онлайн</button>
       <button id="btn-research" class="btn-ghost hidden" type="button">Исследовать</button>
       <button id="btn-view" class="btn-ghost btn-net" type="button">Вид: 2D</button>
+      <button id="btn-music" class="btn-ghost btn-net" type="button">Музыка: вкл</button>
       <div class="legend">
         <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> — движение</span>
         <span><kbd>Мышь</kbd> — башня</span>
@@ -921,11 +922,125 @@ function classPool(type) {
   const light = !!(TANKS[type] && TANKS[type].light);
   return TANK_ORDER.filter(t => !!TANKS[t].light === light);
 }
+/* ================= Музыка главного меню (процедурный марш, Web Audio) ================= */
+const MENU_MUSIC_VOL = 0.24;
+// Рендерит зацикленную 8-тактовую тему (Dm–Bb–Gm–A–Dm–Bb–C–Dm) в OfflineAudioContext и возвращает AudioBuffer
+function renderMenuMusic(sampleRate) {
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!OAC) return Promise.reject(new Error('OfflineAudioContext unavailable'));
+  const rate = sampleRate || 44100;
+  const BPM = 80, beat = 60 / BPM, bar = beat * 4, bars = 8, DUR = 24.0;
+  const oc = new OAC(2, Math.floor(rate * DUR), rate);
+  const comp = oc.createDynamicsCompressor();
+  comp.threshold.value = -18; comp.knee.value = 18; comp.ratio.value = 3; comp.attack.value = 0.02; comp.release.value = 0.3;
+  const master = oc.createGain();
+  master.gain.setValueAtTime(0.0001, 0);
+  master.gain.exponentialRampToValueAtTime(MENU_MUSIC_VOL, 0.9);
+  master.gain.setValueAtTime(MENU_MUSIC_VOL, DUR - 1.4);
+  master.gain.exponentialRampToValueAtTime(0.0001, DUR - 0.05);
+  master.connect(comp); comp.connect(oc.destination);
+  // лёгкая эхо-шина для объёма
+  const wetIn = oc.createGain();
+  const delay = oc.createDelay(0.8); delay.delayTime.value = 0.34;
+  const fb = oc.createGain(); fb.gain.value = 0.26;
+  const wetOut = oc.createGain(); wetOut.gain.value = 0.32;
+  wetIn.connect(delay); delay.connect(wetOut); delay.connect(fb); fb.connect(delay); wetOut.connect(master);
+  const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+  function vNote(t, freq, len, vol, type, opts) {
+    opts = opts || {};
+    const a = opts.attack != null ? opts.attack : 0.03;
+    const rel = opts.release != null ? opts.release : Math.min(0.4, len * 0.5);
+    const o = oc.createOscillator();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(freq, t);
+    if (opts.detune) o.detune.setValueAtTime(opts.detune, t);
+    if (opts.to) o.frequency.exponentialRampToValueAtTime(opts.to, t + Math.min(len, opts.glide || 0.2));
+    const g = oc.createGain();
+    const v = Math.max(0.0002, vol);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(v, t + a);
+    g.gain.setValueAtTime(v, Math.max(t + a, t + len - rel));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g);
+    let out = g;
+    if (opts.pan && oc.createStereoPanner) { const p = oc.createStereoPanner(); p.pan.value = opts.pan; g.connect(p); out = p; }
+    out.connect(opts.dest || master);
+    if (opts.send) { const s = oc.createGain(); s.gain.value = opts.send; out.connect(s); s.connect(wetIn); }
+    o.start(t); o.stop(t + len + 0.05);
+  }
+  // детерминированный шум для малого барабана
+  const noiseBuf = oc.createBuffer(1, Math.floor(rate * 0.35), rate);
+  const nd = noiseBuf.getChannelData(0);
+  let nseed = 2463534242;
+  for (let i = 0; i < nd.length; i++) { nseed = (nseed * 1664525 + 1013904223) >>> 0; nd[i] = nseed / 2147483648 - 1; }
+  function nHit(t, dur, vol, freq, q, pan, send) {
+    const src = oc.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+    const f = oc.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q || 0.8;
+    const g = oc.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f); f.connect(g);
+    let out = g;
+    if (pan && oc.createStereoPanner) { const p = oc.createStereoPanner(); p.pan.value = pan; g.connect(p); out = p; }
+    out.connect(master);
+    if (send) { const s = oc.createGain(); s.gain.value = send; out.connect(s); s.connect(wetIn); }
+    src.start(t); src.stop(t + dur + 0.03);
+  }
+  const chords = [
+    [57, 62, 65, 69], [58, 62, 65, 70], [55, 58, 62, 67], [57, 61, 64, 69],
+    [57, 62, 65, 69], [58, 62, 65, 70], [60, 64, 67, 72], [57, 62, 65, 69]
+  ];
+  const roots = [38, 46, 43, 45, 38, 46, 48, 38];
+  for (let i = 0; i < bars; i++) {
+    const t0 = i * bar + 0.04;
+    const ch = chords[i];
+    for (let j = 0; j < 4; j++) {
+      const pan = (j - 1.5) * 0.22;
+      vNote(t0, mtof(ch[j]), bar - 0.08, 0.05, 'triangle', { attack: 0.85, release: 1.0, pan, send: 0.35 });
+      vNote(t0, mtof(ch[j]), bar - 0.08, 0.03, 'sine', { attack: 1.0, release: 1.1, pan: -pan, detune: 4 });
+    }
+    // бас и мягкая литавра
+    vNote(t0, mtof(roots[i]), beat * 1.8, 0.105, 'sine', { attack: 0.03, release: 0.5, send: 0.08 });
+    vNote(t0, mtof(roots[i] + 12), beat * 1.8, 0.042, 'triangle', { attack: 0.03, release: 0.5 });
+    vNote(t0 + beat * 2, mtof(roots[i]), beat * 1.6, 0.08, 'sine', { attack: 0.03, release: 0.5, send: 0.06 });
+    vNote(t0, 68, 0.34, 0.115, 'sine', { to: 42, glide: 0.2, attack: 0.006, release: 0.28 });
+    if (i >= 4) vNote(t0 + beat * 2, 62, 0.28, 0.07, 'sine', { to: 40, glide: 0.18, attack: 0.006, release: 0.22 });
+    // маршевый малый барабан на 2-й и 4-й долях
+    nHit(t0 + beat, 0.11, 0.027, 1800, 0.9, 0.15, 0.12);
+    nHit(t0 + beat * 3, 0.13, 0.033, 1650, 0.9, -0.15, 0.12);
+    if (i === 3 || i === 7) for (let k = 0; k < 4; k++) nHit(t0 + beat * 3 + beat * (k + 1) / 6, 0.06, 0.014 + k * 0.004, 2100, 1.2, 0, 0.08);
+  }
+  // оригинальная мелодия в духе фронтового марша
+  const melody = [
+    [0, 0, 69, 1.5], [0, 1.5, 74, 0.5], [0, 2, 72, 1], [0, 3, 69, 1],
+    [1, 0, 70, 1.5], [1, 1.5, 74, 0.5], [1, 2, 77, 1.5], [1, 3.5, 74, 0.5],
+    [2, 0, 67, 1], [2, 1, 70, 1], [2, 2, 74, 1.5], [2, 3.5, 72, 0.5],
+    [3, 0, 69, 1.5], [3, 1.5, 73, 0.5], [3, 2, 76, 1.5], [3, 3.5, 69, 0.5],
+    [4, 0, 74, 2], [4, 2, 77, 1], [4, 3, 76, 1],
+    [5, 0, 74, 1.5], [5, 1.5, 72, 0.5], [5, 2, 70, 1], [5, 3, 69, 1],
+    [6, 0, 67, 1], [6, 1, 72, 1], [6, 2, 76, 1.5], [6, 3.5, 74, 0.5],
+    [7, 0, 74, 2], [7, 2, 69, 1], [7, 3, 62, 1]
+  ];
+  for (const [bi, bo, midi, lenBeats] of melody) {
+    const t = bi * bar + bo * beat;
+    const len = lenBeats * beat * 0.94;
+    vNote(t, mtof(midi), len, 0.105, 'triangle', { attack: 0.05, release: 0.22, send: 0.5 });
+    vNote(t, mtof(midi), len, 0.035, 'sine', { attack: 0.08, release: 0.3, detune: -5, send: 0.35 });
+  }
+  return oc.startRendering();
+}
+
 /* ================= Звук (синтез через Web Audio) ================= */
 const audio = {
   ctx: null, enabled: true, noiseBuf: null,
+  musicEnabled: true, musicWanted: false, musicBuf: null, musicSrc: null, musicGain: null, musicLoading: false, musicToken: 0,
   init() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); return; }
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      if (this.musicWanted) this.ensureMenuMusic();
+      return;
+    }
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
@@ -936,9 +1051,68 @@ const audio = {
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       this.noiseBuf = buf;
     } catch (e) { this.ctx = null; }
+    if (this.musicWanted) this.ensureMenuMusic();
   },
   pause() { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); },
-  resume() { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); },
+  resume() {
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    if (this.musicWanted) this.ensureMenuMusic();
+  },
+  // Включает/выключает фоновую музыку главного меню (с учётом пользовательской настройки и первого жеста)
+  setMenuMusic(on) {
+    this.musicWanted = !!(on && this.musicEnabled);
+    if (this.musicWanted) {
+      if (this.ctx) {
+        if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        this.ensureMenuMusic();
+      }
+    } else {
+      this.stopMenuMusic();
+    }
+  },
+  ensureMenuMusic() {
+    if (!this.musicWanted || !this.ctx || this.musicSrc || this.musicLoading) return;
+    if (this.musicBuf) { this.playMenuMusic(); return; }
+    this.musicLoading = true;
+    const token = ++this.musicToken;
+    const rate = this.ctx.sampleRate;
+    renderMenuMusic(rate).then(buf => {
+      this.musicLoading = false;
+      if (token !== this.musicToken) return;
+      this.musicBuf = buf;
+      if (this.musicWanted) this.playMenuMusic();
+    }).catch(() => { this.musicLoading = false; });
+  },
+  playMenuMusic() {
+    if (!this.ctx || !this.musicBuf || !this.musicWanted || this.musicSrc) return;
+    try {
+      const c = this.ctx;
+      if (c.state === 'suspended') c.resume().catch(() => {});
+      const src = c.createBufferSource(); src.buffer = this.musicBuf; src.loop = true;
+      const g = c.createGain();
+      const now = c.currentTime;
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(MENU_MUSIC_VOL * 0.92, now + 1.2);
+      src.connect(g); g.connect(c.destination);
+      src.start(now);
+      this.musicSrc = src; this.musicGain = g;
+      src.onended = () => { if (this.musicSrc === src) { this.musicSrc = null; this.musicGain = null; } };
+    } catch (e) {}
+  },
+  stopMenuMusic() {
+    const src = this.musicSrc, g = this.musicGain;
+    this.musicSrc = null; this.musicGain = null;
+    if (!src) return;
+    try {
+      const t = this.ctx ? this.ctx.currentTime : 0;
+      if (g) {
+        if (g.gain.cancelAndHoldAtTime) g.gain.cancelAndHoldAtTime(t);
+        else { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t); }
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+      }
+      src.stop(t + 0.4);
+    } catch (e) {}
+  },
   ok() { return this.ctx && this.enabled && this.noiseBuf && this.ctx.state !== 'closed'; },
   noise(dur, cutoff, vol, q) {
     if (!this.ok() || vol <= 0.01) return;
@@ -2945,6 +3119,7 @@ function setState(s) {
   document.body.classList.toggle('playing', s === 'battle');
   const hv = $('hit-vignette');
   if (hv && s !== 'battle') hv.style.opacity = '0';
+  audio.setMenuMusic(s === 'menu');
   if (s !== 'paused') YaPlatform.autoResume = false;
   YaPlatform.syncGameplay();
 }
@@ -6958,6 +7133,22 @@ $('btn-tomenu').addEventListener('click', () => backToMenu());
 
 // Онлайн-игра: очередь и приглашение по коду
 $('btn-view').addEventListener('click', () => toggleView());
+// Музыка главного меню: настройка, кнопка вкл/выкл и запуск после первого жеста пользователя
+try { audio.musicEnabled = localStorage.getItem('steelFrontMusic_v1') !== '0'; } catch (e) {}
+function syncMusicButton() {
+  const b = $('btn-music');
+  if (b) b.textContent = 'Музыка: ' + (audio.musicEnabled ? 'вкл' : 'выкл');
+}
+syncMusicButton();
+$('btn-music').addEventListener('click', () => {
+  audio.musicEnabled = !audio.musicEnabled;
+  try { localStorage.setItem('steelFrontMusic_v1', audio.musicEnabled ? '1' : '0'); } catch (e) {}
+  syncMusicButton();
+  audio.init();
+  audio.setMenuMusic(!menuEl.classList.contains('hidden'));
+});
+window.addEventListener('pointerdown', () => audio.init(), { passive: true });
+window.addEventListener('keydown', () => audio.init());
 $('btn-online').addEventListener('click', () => openQueue());
 $('btn-queue-cancel').addEventListener('click', () => leaveQueue());
 $('btn-queue-code').addEventListener('click', () => { leaveQueue(); openLobby(); });
@@ -7001,6 +7192,16 @@ window.__steelFront = {
   get game() { return G; },
   startBattle, selectTank, TANKS, toggleView,
   get view3D() { return view3D; },
+  audio: {
+    get state() {
+      return {
+        ctx: !!audio.ctx, ctxState: audio.ctx ? audio.ctx.state : 'none',
+        musicEnabled: audio.musicEnabled, menuMusic: audio.musicWanted,
+        playing: !!audio.musicSrc, buffer: !!audio.musicBuf, loading: audio.musicLoading
+      };
+    },
+    unlock: () => audio.init()
+  },
   platform: {
     get state() { return { sdk: !!YaPlatform.sdk, ready: YaPlatform.readyCalled, gameplay: YaPlatform.gameplayOn, pausedByPlatform: YaPlatform.pausedByPlatform }; },
     init: () => YaPlatform.init()
