@@ -2463,6 +2463,9 @@ function killTank(victim, killer) {
   const w = { x: victim.x, y: victim.y, angle: victim.angle, turretRel: victim.turretAngle - victim.angle, type: victim.type, r: spec.radius, smokeT: 0 };
   G.wrecks.push(w);
   G.obstacles.push({ type: 'circle', kind: 'wreck', x: victim.x, y: victim.y, r: spec.radius * 0.86 });
+  const alliesLeft = G.tanks.some(t => t.alive && t.team === 'ally');
+  const enemiesLeft = G.tanks.some(t => t.alive && t.team === 'enemy');
+  if (victim === G.player) G.fireHeld = false;
   const teamLabel = tm => tm === 'ally' ? 'союзник' : 'противник';
   if (killer === G.player) {
     G.stats.kills++;
@@ -2473,20 +2476,18 @@ function killTank(victim, killer) {
     addFeed(killer.spec.name + ' (противник) уничтожил ' + victim.spec.name, 'enemy');
     addText(victim.x, victim.y - 72, 'УНИЧТОЖЕН', '#ffd76a', 20);
   } else if (victim === G.player) {
-    addFeed('Ваш ' + victim.spec.name + ' уничтожен', 'enemy');
+    addFeed('Ваш ' + victim.spec.name + ' уничтожен' + (alliesLeft ? ' — бой продолжают союзники' : ''), 'enemy');
   } else {
     addFeed(killer.spec.name + ' (' + teamLabel(killer.team) + ') уничтожил ' + victim.spec.name, killer.team === 'ally' ? 'ally' : 'enemy');
   }
-  // Сетевой бой: команда проигрывает, когда уничтожены все её машины
+  // Бой заканчивается только когда уничтожена вся одна из команд.
+  // После гибели игрока бой продолжается: союзники сражаются без него, а камера следит за ними.
   if (G.net && G.net.role === 'host') {
-    const alliesLeft = G.tanks.some(t => t.alive && t.team === 'ally');
-    const enemiesLeft = G.tanks.some(t => t.alive && t.team === 'enemy');
     if (!alliesLeft || !enemiesLeft) endBattle(!enemiesLeft); // союзники (хост) побеждают, если врагов не осталось
     return;
   }
-  if (victim === G.player) { endBattle(false); return; }
-  const enemiesLeft = G.tanks.some(t => t.alive && t.team === 'enemy');
-  if (!enemiesLeft) endBattle(true);
+  if (victim === G.player && scopeOn) setScope(false);
+  if (!alliesLeft || !enemiesLeft) endBattle(!enemiesLeft);
 }
 /* ================= Снайперский прицел ================= */
 function setScope(on) {
@@ -2556,9 +2557,9 @@ function update(dt) {
   }
   G.shake = Math.max(0, G.shake - dt * 26);
   G.hitFlash = Math.max(0, G.hitFlash - dt * 2.2);
-  // камера: свой танк, а в сетевом бою после его гибели — за живым союзником
+  // камера: свой танк, а после его гибели — за живым союзником (в одиночном и сетевом бою)
   let camT = p && p.alive ? p : null;
-  if (!camT && G.net && p) camT = G.tanks.find(t => t.alive && t.team === p.team) || null;
+  if (!camT && p) camT = G.tanks.find(t => t.alive && t.team === p.team) || null;
   // В 2D-прицеле камера смотрит вперёд по направлению ствола
   if (camT && scopeOn && !view3D && p && p.alive) {
     const ta = camT.turretAngle != null ? camT.turretAngle : camT.angle;
@@ -2881,27 +2882,31 @@ function updateHud() {
   const sigE = enemies.map(t => t.type + (t.alive ? '1' : '0')).join(',');
   if (sigE !== hudCache.enemies) { hudCache.enemies = sigE; renderPips($('pips-enemies'), enemies); }
   if (!p) return;
-  const nameSig = p.spec.name + '|' + p.spec.cls;
+  // После гибели игрока камера и карточка показывают живого союзника, который продолжает бой
+  const view = p.alive ? p : (G.tanks.find(t => t.alive && t.team === p.team) || p);
+  const spectating = !p.alive && view !== p;
+  const nameSig = view.spec.name + '|' + view.spec.cls + '|' + (spectating ? 'spect' : 'me');
   if (nameSig !== hudCache.name) {
     hudCache.name = nameSig;
-    $('pc-name').textContent = p.spec.name;
-    $('pc-class').textContent = p.spec.cls;
+    $('pc-name').textContent = view.spec.name;
+    $('pc-class').textContent = spectating ? 'Наблюдение · ' + view.spec.cls : p.spec.cls;
   }
-  const hp = Math.max(0, Math.ceil(p.hp)), hpSig = hp + '/' + p.maxHp;
+  const hp = Math.max(0, Math.ceil(view.hp)), hpSig = hp + '/' + view.maxHp;
   if (hpSig !== hudCache.hp) {
     hudCache.hp = hpSig;
-    const pct = clamp(hp / p.maxHp, 0, 1);
+    const pct = clamp(hp / view.maxHp, 0, 1);
     const fill = $('pc-hp-fill');
     fill.style.width = (pct * 100).toFixed(1) + '%';
     fill.style.background = pct > 0.5 ? 'linear-gradient(90deg,#5f9a37,#9ad152)'
       : pct > 0.25 ? 'linear-gradient(90deg,#b5812a,#e8b04a)'
       : 'linear-gradient(90deg,#8f2a1e,#d24b36)';
-    $('pc-hp-text').textContent = hp + ' / ' + p.maxHp;
+    $('pc-hp-text').textContent = hp + ' / ' + view.maxHp;
   }
-  const mm = p.mod || {};
+  const mm = view.mod || {};
   let rl;
-  if (mm.gun > 0) rl = 'Орудие подбито · ' + mm.gun.toFixed(1) + ' с';
-  else if (p.reload > 0) rl = 'Перезарядка ' + p.reload.toFixed(1) + ' с';
+  if (spectating) rl = 'Бой продолжают союзники';
+  else if (mm.gun > 0) rl = 'Орудие подбито · ' + mm.gun.toFixed(1) + ' с';
+  else if (view.reload > 0) rl = 'Перезарядка ' + view.reload.toFixed(1) + ' с';
   else if (mm.track > 0) rl = 'Гусеница слетела · ' + mm.track.toFixed(1) + ' с';
   else if (mm.engine > 0) rl = 'Двигатель подбит · ' + mm.engine.toFixed(1) + ' с';
   else if (mm.turret > 0) rl = 'Башня заклинена · ' + mm.turret.toFixed(1) + ' с';
@@ -2910,7 +2915,7 @@ function updateHud() {
     hudCache.reload = rl;
     const el = $('pc-reload');
     el.textContent = rl;
-    el.classList.toggle('waiting', rl !== 'Заряжено');
+    el.classList.toggle('waiting', rl !== 'Заряжено' && !spectating);
   }
 }
 
@@ -6789,7 +6794,7 @@ canvas.addEventListener('mousemove', e => {
 canvas.addEventListener('mousedown', e => {
   if (!G || e.button !== 0) return;
   audio.init();
-  if (G.state === 'battle') {
+  if (G.state === 'battle' && G.player && G.player.alive) {
     G.fireHeld = true;
     G.mouse.x = e.clientX; G.mouse.y = e.clientY;
   }
