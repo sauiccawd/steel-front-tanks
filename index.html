@@ -268,6 +268,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:2px 6px;border
     <div class="menu-foot">
       <button id="btn-start" class="btn-primary" type="button">В бой</button>
       <button id="btn-online" class="btn-ghost btn-online" type="button">Онлайн</button>
+      <button id="btn-bomber" class="btn-ghost btn-net" type="button">Бомбардировщик</button>
       <button id="btn-research" class="btn-ghost hidden" type="button">Исследовать</button>
       <button id="btn-view" class="btn-ghost btn-net" type="button">Вид: 2D</button>
       <button id="btn-music" class="btn-ghost btn-net" type="button">Музыка: вкл</button>
@@ -1162,6 +1163,7 @@ function createBattle(playerType, seed) {
     state: 'battle', seed, playerType,
     bg: null, bgCtx: null,
     tanks: [], shells: [], particles: [], texts: [], flashes: [], wrecks: [], obstacles: [], bushes: [],
+    bombs: [], bomber: null,
     marks: [], scorches: [], decals: [],
     time: 0, shake: 0, hitFlash: 0, fireHeld: false, smokeT: 0,
     cam: { x: 0, y: 0 }, zoom: 0.85,
@@ -1304,6 +1306,114 @@ function spawnTanks(g) {
     { type: foes[2], team: 'enemy', x: WORLD - 330, y: cy + 300, a: Math.PI }
   ];
   defs.forEach((d, i) => g.tanks.push(makeTank(d.type, d.team, d.x, d.y, d.a, !!d.player, i)));
+}
+
+/* ================= Режим бомбардировщика ================= */
+const BOMBER_G = 980, BOMBER_ALT = 430, BOMBER_MAX_BOMBS = 12;
+function makeBomber() {
+  return {
+    x: WORLD * 0.25, y: WORLD / 2, angle: 0, speed: 340, alt: BOMBER_ALT, bank: 0,
+    bombs: BOMBER_MAX_BOMBS, maxBombs: BOMBER_MAX_BOMBS, reload: 0, cooldown: 0, prop: 0
+  };
+}
+function startBomberBattle() {
+  const tankId = TANKS[effectiveSelected()] ? effectiveSelected() : 'ms1';
+  closeChoice();
+  audio.init();
+  netClose(true);
+  G = createBattle(tankId);
+  G.bg = buildBackground(G.seed);
+  G.bgCtx = G.bg.getContext('2d');
+  generateMap(G);
+  G.baseObstacles = G.obstacles.slice();
+  spawnTanks(G);
+  // Наземный танк игрока ведёт союзный ИИ, а сам игрок управляет бомбардировщиком
+  const ground = G.tanks.find(t => t.isPlayer);
+  if (ground) {
+    ground.human = null;
+    ground.ai = { seed: Math.random() * 100, circleDir: Math.random() < 0.5 ? -1 : 1, aimLock: 0, thinkT: 0, unstickT: 0, stuckT: 0, prefMul: 0.78, target: null };
+  }
+  G.bomber = makeBomber();
+  G.bombs = [];
+  activateBattle();
+}
+function bombAimPoint() {
+  if (!G || !G.bomber) return null;
+  const b = G.bomber;
+  const h = Math.max(1, b.alt - 14);
+  const t = (Math.sqrt(30 * 30 + 2 * BOMBER_G * h) - 30) / BOMBER_G;
+  const sp = b.speed * 0.65;
+  return { x: b.x + Math.cos(b.angle) * sp * t, y: b.y + Math.sin(b.angle) * sp * t };
+}
+function dropBomb(b) {
+  b.bombs--;
+  b.cooldown = 0.32;
+  const dx = Math.cos(b.angle), dy = Math.sin(b.angle);
+  G.bombs.push({
+    x: b.x + dx * 16, y: b.y + dy * 16, z: b.alt - 14,
+    vx: dx * b.speed * 0.65, vy: dy * b.speed * 0.65, vz: -30, alive: true
+  });
+  audio.tone(460, 180, 0.16, 0.06, 'triangle');
+  addText(b.x, b.y - 24, 'БОМБА!', '#ffe08a', 14);
+}
+function bombExplode(x, y) {
+  explode(x, y, 1.9);
+  G.shake = Math.max(G.shake, 15);
+  audio.tone(72, 26, 0.55, 0.6, 'sine');
+  const R = 190, maxDmg = 620;
+  let hits = 0;
+  for (const t of G.tanks) {
+    if (!t.alive || t.team !== 'enemy') continue;
+    const d = Math.hypot(t.x - x, t.y - y);
+    if (d > R) continue;
+    const dmg = Math.max(30, Math.round(maxDmg * (1 - 0.72 * d / R)));
+    t.lastHitBy = G.player || null;
+    t.hp -= dmg;
+    if (G.player) G.stats.damage += dmg;
+    addText(t.x, t.y - 48, '-' + dmg, '#fff3c4', 16);
+    hits++;
+    if (t.hp <= 0) killTank(t, G.player || t);
+    else addText(t.x, t.y - 66, 'КОНТУЗИЯ', '#ffd76a', 14);
+  }
+  if (hits > 0) addFeed('Бомбовый удар: ' + hits + (hits === 1 ? ' цель' : ' цели'), 'ally');
+}
+function updateBombs(dt) {
+  if (!G || !G.bombs) return;
+  for (const bm of G.bombs) {
+    if (!bm.alive) continue;
+    bm.vz -= BOMBER_G * dt;
+    bm.x += bm.vx * dt; bm.y += bm.vy * dt; bm.z += bm.vz * dt;
+    if (bm.x < 0 || bm.x > WORLD || bm.y < 0 || bm.y > WORLD) { bm.alive = false; continue; }
+    if (bm.z <= 0) { bm.alive = false; bombExplode(bm.x, bm.y); }
+  }
+  G.bombs = G.bombs.filter(b => b.alive);
+}
+function updateBomber(dt) {
+  const b = G.bomber;
+  if (!b) return;
+  if (G.state === 'battle') {
+    let th = 0, turn = 0;
+    if (keys.has('KeyW') || keys.has('ArrowUp')) th += 1;
+    if (keys.has('KeyS') || keys.has('ArrowDown')) th -= 1;
+    if (keys.has('KeyA') || keys.has('ArrowLeft')) turn -= 1;
+    if (keys.has('KeyD') || keys.has('ArrowRight')) turn += 1;
+    const targetSpeed = th > 0 ? 480 : th < 0 ? 220 : 345;
+    b.speed += (targetSpeed - b.speed) * Math.min(1, dt * 1.5);
+    b.angle += turn * 1.3 * dt;
+    b.bank += ((-turn * 0.38) - b.bank) * Math.min(1, dt * 3.2);
+    b.x += Math.cos(b.angle) * b.speed * dt;
+    b.y += Math.sin(b.angle) * b.speed * dt;
+    if (b.x < 0) b.x += WORLD; else if (b.x >= WORLD) b.x -= WORLD;
+    if (b.y < 0) b.y += WORLD; else if (b.y >= WORLD) b.y -= WORLD;
+    b.prop += dt * 34;
+    b.cooldown = Math.max(0, b.cooldown - dt);
+    if (b.bombs < b.maxBombs) {
+      b.reload += dt;
+      if (b.reload >= 3.2) { b.reload = 0; b.bombs++; }
+    } else b.reload = 0;
+    if ((G.fireHeld || keys.has('Space')) && b.cooldown <= 0 && b.bombs > 0) dropBomb(b);
+  }
+  updateBombs(dt);
 }
 
 // Расстановка для сетевого боя: хост играет за 'p1' (команда ally), гость — за 'p2' (команда enemy).
@@ -1719,6 +1829,70 @@ function paintTank(c, type, turretRel, recoil, trackOff, mod) {
   c.restore();
 }
 
+function drawBomberShadow2D(c, b) {
+  c.save();
+  c.translate(b.x + 26, b.y + 18); c.rotate(b.angle);
+  c.fillStyle = 'rgba(8,10,6,0.22)';
+  c.beginPath(); c.ellipse(0, 0, 56, 10, 0, 0, TAU); c.fill();
+  c.beginPath(); c.moveTo(-24, -8); c.lineTo(16, -8); c.lineTo(12, -64); c.lineTo(-10, -64); c.closePath(); c.fill();
+  c.beginPath(); c.moveTo(-24, 8); c.lineTo(16, 8); c.lineTo(12, 64); c.lineTo(-10, 64); c.closePath(); c.fill();
+  c.restore();
+}
+function drawBomber2D(c, b) {
+  const green = '#5c6b47', light = '#7b8b5f', dark = '#3e4a33', glass = '#243b4d', red = '#d24b36';
+  c.save();
+  c.translate(b.x, b.y); c.rotate(b.angle);
+  const bank = clamp(b.bank || 0, -0.5, 0.5);
+  c.scale(1, 1 + Math.abs(bank) * 0.32);
+  // крылья и хвостовое оперение
+  c.fillStyle = green; c.strokeStyle = '#1b2017'; c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(18, -8); c.lineTo(8, -64); c.lineTo(-12, -64); c.lineTo(-24, -8);
+  c.lineTo(-24, 8); c.lineTo(-12, 64); c.lineTo(8, 64); c.lineTo(18, 8); c.closePath();
+  c.fill(); c.stroke();
+  c.beginPath();
+  c.moveTo(-38, -7); c.lineTo(-49, -31); c.lineTo(-58, -31); c.lineTo(-52, -7);
+  c.lineTo(-52, 7); c.lineTo(-58, 31); c.lineTo(-49, 31); c.lineTo(-38, 7); c.closePath();
+  c.fill(); c.stroke();
+  // фюзеляж
+  c.fillStyle = green;
+  c.beginPath();
+  c.moveTo(58, 0); c.quadraticCurveTo(48, -10, 26, -9); c.lineTo(-50, -7); c.lineTo(-58, -2);
+  c.lineTo(-58, 2); c.lineTo(-50, 7); c.lineTo(26, 9); c.quadraticCurveTo(48, 10, 58, 0); c.closePath();
+  c.fill(); c.stroke();
+  // кабина и остекление носа
+  c.fillStyle = glass;
+  c.beginPath(); c.ellipse(43, 0, 9, 5.5, 0, 0, TAU); c.fill(); c.stroke();
+  c.beginPath(); c.ellipse(17, 0, 10, 5, 0, 0, TAU); c.fill(); c.stroke();
+  c.fillStyle = light;
+  c.fillRect(-47, -3, 22, 6);
+  // мотогондолы и винты
+  for (const sd of [-1, 1]) {
+    c.fillStyle = green; c.fillRect(-2, sd * 17 - 6, 28, 12); c.strokeRect(-2, sd * 17 - 6, 28, 12);
+    c.fillStyle = dark; c.beginPath(); c.arc(27, sd * 17, 10, 0, TAU); c.fill(); c.stroke();
+    c.save(); c.translate(28, sd * 17); c.rotate(b.prop + sd * 1.2);
+    c.strokeStyle = 'rgba(235,235,215,0.55)'; c.lineWidth = 2.2;
+    c.beginPath(); c.moveTo(-12, 0); c.lineTo(12, 0); c.moveTo(0, -12); c.lineTo(0, 12); c.stroke();
+    c.restore();
+    c.fillStyle = red; c.beginPath(); c.arc(-3, sd * 41, 4.2, 0, TAU); c.fill();
+  }
+  c.restore();
+}
+function drawBombs2D(c) {
+  if (!G.bombs) return;
+  for (const bm of G.bombs) {
+    const off = Math.max(4, bm.z * 0.12);
+    c.fillStyle = 'rgba(8,10,6,0.22)';
+    c.beginPath(); c.ellipse(bm.x + off, bm.y + off, 8, 5.5, 0, 0, TAU); c.fill();
+    const mx = bm.x, my = bm.y - bm.z * 0.16;
+    c.save(); c.translate(mx, my); c.rotate(Math.atan2(bm.vy, bm.vx));
+    c.fillStyle = '#2a2c24'; c.strokeStyle = '#12140f'; c.lineWidth = 1.5;
+    c.beginPath(); c.ellipse(0, 0, 10, 4.5, 0, 0, TAU); c.fill(); c.stroke();
+    c.fillStyle = '#4b4d3e'; c.fillRect(-12, -4, 3.5, 8); c.fillRect(-15, -5.5, 2.5, 11);
+    c.fillStyle = 'rgba(255,224,138,0.65)'; c.beginPath(); c.moveTo(-15, -2); c.lineTo(-26, -5); c.lineTo(-26, 5); c.lineTo(-15, 2); c.closePath(); c.fill();
+    c.restore();
+  }
+}
 function drawTank(c, t) {
   const r = t.spec.radius;
   c.save();
@@ -2639,7 +2813,7 @@ function killTank(victim, killer) {
   G.obstacles.push({ type: 'circle', kind: 'wreck', x: victim.x, y: victim.y, r: spec.radius * 0.86 });
   const alliesLeft = G.tanks.some(t => t.alive && t.team === 'ally');
   const enemiesLeft = G.tanks.some(t => t.alive && t.team === 'enemy');
-  if (victim === G.player) G.fireHeld = false;
+  if (victim === G.player && !G.bomber) G.fireHeld = false;
   const teamLabel = tm => tm === 'ally' ? 'союзник' : 'противник';
   if (killer === G.player) {
     G.stats.kills++;
@@ -2649,7 +2823,7 @@ function killTank(victim, killer) {
     G.guestStats.kills++;
     addFeed(killer.spec.name + ' (противник) уничтожил ' + victim.spec.name, 'enemy');
     addText(victim.x, victim.y - 72, 'УНИЧТОЖЕН', '#ffd76a', 20);
-  } else if (victim === G.player) {
+  } else if (victim === G.player && !G.bomber) {
     addFeed('Ваш ' + victim.spec.name + ' уничтожен' + (alliesLeft ? ' — бой продолжают союзники' : ''), 'enemy');
   } else {
     addFeed(killer.spec.name + ' (' + teamLabel(killer.team) + ') уничтожил ' + victim.spec.name, killer.team === 'ally' ? 'ally' : 'enemy');
@@ -2665,7 +2839,7 @@ function killTank(victim, killer) {
 }
 /* ================= Снайперский прицел ================= */
 function setScope(on) {
-  const can = !!on && !!G && G.state === 'battle' && !!G.player && G.player.alive;
+  const can = !!on && !!G && G.state === 'battle' && !!G.player && G.player.alive && !G.bomber;
   if (can === scopeOn) return;
   scopeOn = can;
   if (scopeOn) {
@@ -2675,7 +2849,7 @@ function setScope(on) {
   if (G && G.cam3) G.cam3.ready = false; // при смене режима камера заново встаёт на место
 }
 function toggleScope() { setScope(!scopeOn); }
-function viewZoom2D() { return G.zoom * (scopeOn ? SCOPE_ZOOM_2D : 1); }
+function viewZoom2D() { return G.zoom * (scopeOn ? SCOPE_ZOOM_2D : 1) * (G.bomber ? 0.72 : 1); }
 
 /* ================= Камера, обновление, отрисовка сцены ================= */
 function computeZoom() {
@@ -2699,11 +2873,13 @@ function update(dt) {
   if (playing) G.time += dt;
   updateMouseWorld();
   const p = G.player;
-  if (playing && p && p.alive) controlPlayer(p, dt);
+  if (playing && p && p.alive && !G.bomber) controlPlayer(p, dt);
   for (const t of G.tanks) {
     if (!t.alive) continue;
     if (t.isPlayer) {
-      if (!playing) { t.throttleInput = 0; t.steerInput = 0; }
+      if (G.bomber) {
+        if (t.ai) updateAI(t, dt); else { t.throttleInput = 0; t.steerInput = 0; }
+      } else if (!playing) { t.throttleInput = 0; t.steerInput = 0; }
     } else if (t.human === 'p2') {
       controlGuest(t, dt);
     } else {
@@ -2719,6 +2895,7 @@ function update(dt) {
     for (const sh of G.shells) if (sh.alive) updateShell(sh, dt);
     G.shells = G.shells.filter(s => s.alive);
   }
+  if (G.bomber) updateBomber(dt);
   updateParticles(dt);
   // дым от подбитых машин
   G.smokeT -= dt;
@@ -2731,18 +2908,24 @@ function update(dt) {
   }
   G.shake = Math.max(0, G.shake - dt * 26);
   G.hitFlash = Math.max(0, G.hitFlash - dt * 2.2);
-  // камера: свой танк, а после его гибели — за живым союзником (в одиночном и сетевом бою)
-  let camT = p && p.alive ? p : null;
-  if (!camT && p) camT = G.tanks.find(t => t.alive && t.team === p.team) || null;
-  // В 2D-прицеле камера смотрит вперёд по направлению ствола
-  if (camT && scopeOn && !view3D && p && p.alive) {
-    const ta = camT.turretAngle != null ? camT.turretAngle : camT.angle;
-    camT = { x: camT.x + Math.cos(ta) * 190, y: camT.y + Math.sin(ta) * 190 };
-  }
-  if (camT) {
-    const k = Math.min(1, dt * 6);
-    G.cam.x += (camT.x - G.cam.x) * k;
-    G.cam.y += (camT.y - G.cam.y) * k;
+  if (G.bomber) {
+    const kb = Math.min(1, dt * 4.5);
+    G.cam.x += (G.bomber.x - G.cam.x) * kb;
+    G.cam.y += (G.bomber.y - G.cam.y) * kb;
+  } else {
+    // камера: свой танк, а после его гибели — за живым союзником (в одиночном и сетевом бою)
+    let camT = p && p.alive ? p : null;
+    if (!camT && p) camT = G.tanks.find(t => t.alive && t.team === p.team) || null;
+    // В 2D-прицеле камера смотрит вперёд по направлению ствола
+    if (camT && scopeOn && !view3D && p && p.alive) {
+      const ta = camT.turretAngle != null ? camT.turretAngle : camT.angle;
+      camT = { x: camT.x + Math.cos(ta) * 190, y: camT.y + Math.sin(ta) * 190 };
+    }
+    if (camT) {
+      const k = Math.min(1, dt * 6);
+      G.cam.x += (camT.x - G.cam.x) * k;
+      G.cam.y += (camT.y - G.cam.y) * k;
+    }
   }
   clampCamera();
   updateCamera3D(dt);
@@ -2903,7 +3086,36 @@ function drawScope3D() {
   ctx.restore();
 }
 
+function drawBomberSight() {
+  const a = bombAimPoint();
+  if (!a) return;
+  let mx, my;
+  if (view3D) {
+    const sp = proj3(getCam3(), a.x, 4, a.y);
+    if (!sp) return;
+    mx = sp.x; my = sp.y;
+  } else {
+    const z = viewZoom2D();
+    mx = cw / 2 + (a.x - G.cam.x) * z;
+    my = ch / 2 + (a.y - G.cam.y) * z;
+  }
+  ctx.save();
+  ctx.translate(mx, my);
+  ctx.strokeStyle = 'rgba(255,224,138,0.9)'; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.arc(0, 0, 16, 0, TAU); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-24, 0); ctx.lineTo(-8, 0); ctx.moveTo(8, 0); ctx.lineTo(24, 0);
+  ctx.moveTo(0, -24); ctx.lineTo(0, -8); ctx.moveTo(0, 8); ctx.lineTo(0, 24);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,224,138,0.85)';
+  ctx.beginPath(); ctx.arc(0, 0, 2.4, 0, TAU); ctx.fill();
+  ctx.font = '700 11px "Segoe UI", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.strokeText('ТОЧКА СБРОСА', 0, -30);
+  ctx.fillStyle = '#ffe2a3'; ctx.fillText('ТОЧКА СБРОСА', 0, -30);
+  ctx.restore();
+}
 function drawCrosshair() {
+  if (G && G.bomber) { drawBomberSight(); return; }
   const p = G.player;
   if (!p || !p.alive) return;
   if (scopeOn) { drawScopeOverlay(); return; }
@@ -2973,6 +3185,14 @@ function drawMinimap() {
     mctx.beginPath(); mctx.arc(t.x * k, t.y * k, t.isPlayer ? 4.2 : 3.3, 0, TAU); mctx.fill();
     if (t.isPlayer) { mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.4; mctx.stroke(); }
   }
+  if (G.bomber) {
+    const b = G.bomber;
+    mctx.save(); mctx.translate(b.x * k, b.y * k); mctx.rotate(b.angle);
+    mctx.fillStyle = '#ffe08a'; mctx.beginPath();
+    mctx.moveTo(8, 0); mctx.lineTo(-4, 4.5); mctx.lineTo(-2, 0); mctx.lineTo(-4, -4.5);
+    mctx.closePath(); mctx.fill();
+    mctx.restore();
+  }
   mctx.strokeStyle = 'rgba(232,176,74,0.5)'; mctx.lineWidth = 1; mctx.strokeRect(0.5, 0.5, S - 1, S - 1);
 }
 
@@ -3011,6 +3231,7 @@ function render() {
     if (b.x + b.r > vx && b.x - b.r < vx + vw2 && b.y + b.r > vy && b.y - b.r < vy + vh2) drawBush(ctx, b);
   }
   for (const w of G.wrecks) drawWreck(ctx, w);
+  if (G.bomber) drawBomberShadow2D(ctx, G.bomber);
   const alive = G.tanks.filter(t => t.alive).sort((a, b) => a.y - b.y);
   for (const t of alive) drawTank(ctx, t);
   for (const t of alive) drawTankLabel(ctx, t);
@@ -3027,6 +3248,8 @@ function render() {
   drawParticles(ctx);
   drawFlashes(ctx);
   drawTexts(ctx);
+  if (G.bomber) drawBomber2D(ctx, G.bomber);
+  drawBombs2D(ctx);
   ctx.restore();
   // Мягкая виньетка по краям кадра
   const vg2 = ctx.createRadialGradient(cw / 2, ch / 2, Math.min(cw, ch) * 0.34, cw / 2, ch / 2, Math.max(cw, ch) * 0.74);
@@ -3055,6 +3278,35 @@ function updateHud() {
   if (sigA !== hudCache.allies) { hudCache.allies = sigA; renderPips($('pips-allies'), allies); }
   const sigE = enemies.map(t => t.type + (t.alive ? '1' : '0')).join(',');
   if (sigE !== hudCache.enemies) { hudCache.enemies = sigE; renderPips($('pips-enemies'), enemies); }
+  if (G.bomber) {
+    const b = G.bomber;
+    const nameSig = 'bomber|Пе-2';
+    if (nameSig !== hudCache.name) {
+      hudCache.name = nameSig;
+      $('pc-name').textContent = 'Пе-2';
+      $('pc-class').textContent = 'Бомбардировщик';
+    }
+    const hpSigB = 'b|' + b.bombs + '/' + b.maxBombs + '|' + Math.floor(b.reload * 10);
+    if (hpSigB !== hudCache.hp) {
+      hudCache.hp = hpSigB;
+      const pct = clamp(b.bombs / b.maxBombs, 0, 1);
+      const fill = $('pc-hp-fill');
+      fill.style.width = (pct * 100).toFixed(1) + '%';
+      fill.style.background = 'linear-gradient(90deg,#5f9a37,#9ad152)';
+      $('pc-hp-text').textContent = 'Бомбы: ' + b.bombs + ' / ' + b.maxBombs;
+    }
+    let rlB;
+    if (b.bombs <= 0) rlB = 'Перезарядка бомб · ' + Math.max(0, 3.2 - b.reload).toFixed(1) + ' с';
+    else if (b.bombs < b.maxBombs) rlB = 'Бомбы: ' + b.bombs + ' / ' + b.maxBombs + ' · пополнение ' + Math.max(0, 3.2 - b.reload).toFixed(1) + ' с';
+    else rlB = 'Готов к сбросу бомб';
+    if (rlB !== hudCache.reload) {
+      hudCache.reload = rlB;
+      const el = $('pc-reload');
+      el.textContent = rlB;
+      el.classList.toggle('waiting', b.bombs <= 0);
+    }
+    return;
+  }
   if (!p) return;
   // После гибели игрока камера и карточка показывают живого союзника, который продолжает бой
   const view = p.alive ? p : (G.tanks.find(t => t.alive && t.team === p.team) || p);
@@ -3137,7 +3389,8 @@ function updateTeamLabels() {
 // Общая часть запуска боя: камера, HUD, переключение на игровое поле
 function activateBattle() {
   G.player = G.tanks.find(t => t.isPlayer);
-  G.cam.x = G.player.x; G.cam.y = G.player.y;
+  if (G.bomber) { G.cam.x = G.bomber.x; G.cam.y = G.bomber.y; }
+  else { G.cam.x = G.player.x; G.cam.y = G.player.y; }
   G.cam3 = null; updateCamera3D(0);
   G.mouse.x = cw / 2; G.mouse.y = ch / 2;
   G.mouse.wx = G.player.x + ((G.net && G.net.role === 'client') ? -240 : 240); G.mouse.wy = G.player.y;
@@ -3150,6 +3403,10 @@ function activateBattle() {
   closeLobby();
   stopQueue();
   $('netlost').classList.add('hidden');
+  const hintEl = document.querySelector('.controls-hint');
+  if (hintEl) hintEl.textContent = G.bomber
+    ? 'W/S — скорость · A/D — курс · ЛКМ или Пробел — сброс бомбы · V — вид 2D/3D · Esc — пауза'
+    : 'WASD — движение · мышь — башня · ЛКМ — выстрел · V — вид 2D/3D · Shift — прицел · Esc — пауза';
   setState('battle');
   updateHud();
   lastT = performance.now();
@@ -3190,7 +3447,7 @@ function endBattle(winAlly) {
   if (!G || G.state === 'ending' || G.state === 'result') return;
   const res = {
     win: !!winAlly, winAlly: !!winAlly, time: G.time, damage: G.stats.damage, kills: G.stats.kills,
-    shots: G.stats.shots, hits: G.stats.hits, tankId: G.playerType
+    shots: G.stats.shots, hits: G.stats.hits, tankId: G.playerType, bomber: !!G.bomber
   };
   // В сетевом бою готовим итоги для гостя заранее: их отправим вместе с результатом
   let onlineSend = null;
@@ -3225,6 +3482,9 @@ function showResult() {
   $('res-sub').textContent = online
     ? (r.win ? 'Ваша команда победила в сетевом бою.' : 'Ваша команда проиграла сетевой бой. Возьмите реванш или смените машину.')
     : (r.win ? 'Бронегруппа противника уничтожена. Полигон ваш.' : 'Ваш танк подбит. Смените машину или тактику — и снова в бой.');
+  if (r.bomber && !online) $('res-sub').textContent = r.win
+    ? 'Наземная группа уничтожила противника при поддержке бомбардировщика.'
+    : 'Наземные союзники разбиты. Бомбардировщик возвращается на базу.';
   const acc = r.shots ? Math.round(r.hits / r.shots * 100) : 0;
   $('res-stats').innerHTML =
     '<div><span>Время боя</span><strong>' + fmtTime(r.time) + '</strong></div>' +
@@ -4009,6 +4269,10 @@ const CAM3 = { dist: 480, height: 325, ahead: 135, lookUp: 30, fov: 60 };
 // Танк, за которым следит 3D-камера: игрок, а после его гибели — живой союзник
 function cam3Target() {
   if (!G) return null;
+  if (G.bomber) {
+    const b = G.bomber;
+    return { x: b.x, y: b.y, angle: b.angle, turretAngle: b.angle };
+  }
   const p = G.player;
   let tgt = p && p.alive ? p : null;
   if (!tgt) tgt = G.tanks.find(t => t.alive && (!p || t.team === p.team)) || p || G.tanks[0];
@@ -4043,6 +4307,20 @@ function getScopeCam3() {
 }
 function getCam3() {
   if (!G.cam3 || !G.cam3.ready) updateCamera3D(0);
+  if (G.bomber) {
+    const b = G.bomber, c3 = G.cam3;
+    const yaw = c3.yaw, fx0 = Math.cos(yaw), fz0 = Math.sin(yaw);
+    const cx = b.x - fx0 * 430, cy = b.alt + 190, cz = b.y - fz0 * 430;
+    let dx = (b.x + fx0 * 520) - cx, dy = 70 - cy, dz = (b.y + fz0 * 520) - cz;
+    const dl = Math.hypot(dx, dy, dz) || 1; dx /= dl; dy /= dl; dz /= dl;
+    let rx = -dz, rz = dx;
+    const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;
+    const ux = -rz * dy, uy = rz * dx - rx * dz, uz = rx * dy;
+    const focal = (ch / 2) / Math.tan((54 * Math.PI / 180) / 2);
+    const cam = { cx, cy, cz, fx: dx, fy: dy, fz: dz, rx, ry: 0, rz, ux, uy, uz, focal, yaw };
+    c3.cam = cam;
+    return cam;
+  }
   if (scopeOn && G.player && G.player.alive) return getScopeCam3();
   const c3 = G.cam3;
   const yaw = c3.yaw, fx0 = Math.cos(yaw), fz0 = Math.sin(yaw);
@@ -6523,6 +6801,37 @@ function drawGroundDetails3(cam, tx0, tz0) {
   ctx.globalAlpha = 1;
 }
 
+function pushBomber3(b) {
+  const c = Math.cos(b.angle), s = Math.sin(b.angle);
+  const bank = b.bank || 0, cb = Math.cos(bank), sb = Math.sin(bank);
+  const P = (x, y, z) => {
+    const yy = y * cb - z * sb, zz = y * sb + z * cb;
+    return [b.x + x * c - zz * s, b.alt + yy, b.y + x * s + zz * c];
+  };
+  const green = [93, 107, 70], light = [122, 136, 93], dark = [54, 63, 44], glass = [38, 62, 84], red = [190, 52, 42], grey = [112, 114, 106];
+  // фюзеляж, нос и кабина
+  pushLocalBox(P, -52, 50, -7, 9, -8, 8, green, light);
+  pushLocalBox(P, 50, 61, -5, 6, -5, 5, green, light);
+  pushLocalBox(P, 60, 65, -3, 4, -4, 4, glass, glass);
+  pushLocalBox(P, 19, 34, 9, 14, -5.5, 5.5, glass, glass);
+  for (const sd of [-1, 1]) {
+    const z0 = (a, b2) => Math.min(sd * a, sd * b2), z1 = (a, b2) => Math.max(sd * a, sd * b2);
+    // крылья
+    pushLocalBox(P, -18, 20, -2, 3, z0(8, 28), z1(8, 28), green, light);
+    pushLocalBox(P, -20, 12, -1.5, 2.5, z0(28, 48), z1(28, 48), green, light);
+    pushLocalBox(P, -24, 5, -1.2, 2, z0(48, 65), z1(48, 65), green, light);
+    // мотогондолы и винты
+    pushLocalBox(P, -8, 22, -6, 5, z0(17, 29), z1(17, 29), dark, green);
+    pushLocalBox(P, 22, 25, -1.8, 1.8, z0(21, 25), z1(21, 25), grey, grey);
+    // красные звёзды на крыльях
+    addFace([P(-8, 3.25, sd * 36 - 4), P(2, 3.25, sd * 36 - 4), P(2, 3.25, sd * 36 + 4), P(-8, 3.25, sd * 36 + 4)], red);
+    // хвостовое оперение
+    pushLocalBox(P, -52, -40, 4, 6.5, z0(6, 27), z1(6, 27), green, light);
+  }
+  // киль и задняя турель
+  pushLocalBox(P, -56, -42, 6, 23, -1.5, 1.5, green, light);
+  pushLocalBox(P, -62, -56, 0, 4, -4, 4, dark, green);
+}
 function render3D() {
   const cam = getCam3();
   const c3 = G.cam3;
@@ -6680,6 +6989,11 @@ function render3D() {
   // 3. Тени и командные кольца танков
   const ringCol = t => t.isPlayer ? [255, 207, 90] : t.team === 'ally' ? [143, 191, 77] : [224, 83, 60];
   const far2 = 1900 * 1900;
+  if (G.bomber) fillWorldPoly(cam, ellipsePts3(G.bomber.x + 22, G.bomber.y + 16, 82, 32, 10, G.bomber.angle), [0, 0, 0], { fog: false, alpha: 0.17 });
+  if (G.bombs) for (const bm of G.bombs) {
+    const sc = 0.45 + 0.55 * clamp(bm.z / BOMBER_ALT, 0, 1);
+    fillWorldPoly(cam, ellipsePts3(bm.x + bm.z * 0.04, bm.y + bm.z * 0.04, 8 * sc, 5.5 * sc, 8, 0.2), [0, 0, 0], { fog: false, alpha: 0.2 });
+  }
   for (const t of G.tanks) {
     if (!t.alive) continue;
     if (scopeOn && t === G.player) continue; // в прицеле свой танк не рисуем
@@ -6718,6 +7032,7 @@ function render3D() {
     if (Math.abs(t.x - tx0) > 1900 || Math.abs(t.y - tz0) > 1900) continue;
     pushTank3(t, false);
   }
+  if (G.bomber) pushBomber3(G.bomber);
   drawFaces3(cam);
 
   // 5. Частицы, снаряды и вспышки; огонь, искры и трассеры — аддитивным свечением
@@ -6780,6 +7095,16 @@ function render3D() {
     if (b) ctx.lineTo(b.x, b.y); else ctx.lineTo(a.x, a.y - 2);
     ctx.stroke();
     ctx.globalAlpha = 1;
+  }
+  if (G.bombs) for (const bm of G.bombs) {
+    const q = proj3(cam, bm.x, bm.z, bm.y);
+    if (!q) continue;
+    const s = Math.max(1.5, q.k * 1.1);
+    ctx.save(); ctx.translate(q.x, q.y);
+    ctx.fillStyle = '#24261f'; ctx.beginPath(); ctx.ellipse(0, 0, Math.max(2.5, 6 * s), Math.max(1.6, 2.5 * s), 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,224,138,0.35)'; ctx.lineWidth = Math.max(1, 1.4 * s);
+    ctx.beginPath(); ctx.moveTo(-2 * s, 0); ctx.lineTo(-12 * s, 0); ctx.stroke();
+    ctx.restore();
   }
   for (const f of G.flashes) {
     const k = f.life / f.max;
@@ -7055,7 +7380,7 @@ window.addEventListener('keydown', e => {
   if ((code === 'ShiftLeft' || code === 'ShiftRight') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
     const aeS = document.activeElement;
     const typingS = aeS && (aeS.tagName === 'TEXTAREA' || aeS.tagName === 'INPUT');
-    if (!typingS && G && G.state === 'battle' && G.player && G.player.alive) { toggleScope(); e.preventDefault(); return; }
+    if (!typingS && G && G.state === 'battle' && G.player && G.player.alive && !G.bomber) { toggleScope(); e.preventDefault(); return; }
   }
   if (code === 'Escape' && scopeOn) { setScope(false); e.preventDefault(); return; }
   if (code === 'Escape' && !$('queue').classList.contains('hidden')) { leaveQueue(); e.preventDefault(); return; }
@@ -7103,7 +7428,7 @@ canvas.addEventListener('mousemove', e => {
 canvas.addEventListener('mousedown', e => {
   if (!G || e.button !== 0) return;
   audio.init();
-  if (G.state === 'battle' && G.player && G.player.alive) {
+  if (G.state === 'battle' && ((G.player && G.player.alive) || G.bomber)) {
     G.fireHeld = true;
     G.mouse.x = e.clientX; G.mouse.y = e.clientY;
   }
@@ -7113,10 +7438,12 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
 window.addEventListener('resize', resize);
 
 $('btn-start').addEventListener('click', () => openChoice());
+$('btn-bomber').addEventListener('click', () => startBomberBattle());
 $('btn-research').addEventListener('click', () => { if (selectedTank) researchTank(selectedTank); });
 $('btn-resume').addEventListener('click', () => togglePause());
 $('btn-pause-menu').addEventListener('click', () => backToMenu());
 $('btn-again').addEventListener('click', () => {
+  if (G && G.result && G.result.bomber) { startBomberBattle(); return; }
   if (G && G.net && G.net.online) {
     if (G.net.role === 'host') {
       hostRematch();
