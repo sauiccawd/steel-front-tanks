@@ -428,9 +428,9 @@ let view3D = false; // включён ли 3D-режим отрисовки (п�
 let scopeOn = false;    // снайперский прицел (Shift): приближение и наведение вверх-вниз
 let scopeYaw = 0;       // желаемое направление ствола в прицеле (рад)
 let scopePitch = -0.06; // наклон прицела: плюс — вверх, минус — вниз (рад)
-const SCOPE_FOV = 15, SCOPE_MIN_PITCH = -0.42, SCOPE_MAX_PITCH = 0.58, SCOPE_ZOOM_2D = 2;
+const SCOPE_FOV = 15, SCOPE_MIN_PITCH = -0.42, SCOPE_MAX_PITCH = 1.5, SCOPE_ZOOM_2D = 2;
 // Подъём ствола: угол в радианах, положительный — вверх. У ЗСУ угол подъёма больше.
-const GUN_PITCH_MIN = -0.14, GUN_PITCH_MAX = 0.38, GUN_PITCH_AA_MAX = 1.0, GUN_PITCH_PATRIOT_MAX = 0.55, GUN_PITCH_RATE = 0.95;
+const GUN_PITCH_MIN = -0.14, GUN_PITCH_MAX = 0.38, GUN_PITCH_AA_MAX = 1.5, GUN_PITCH_PATRIOT_MAX = 1.0, GUN_PITCH_RATE = 0.95;
 function gunPitchLimits(t) {
   const spec = (t && t.spec) || {};
   const max = spec.aa ? (t.type === 'patriot' ? GUN_PITCH_PATRIOT_MAX : GUN_PITCH_AA_MAX) : GUN_PITCH_MAX;
@@ -2563,7 +2563,7 @@ function updateGunPitchInput(dt) {
   if (keys.has('KeyF') || keys.has('PageDown')) dir -= 1;
   if (dir) {
     p.gunPitch = clampGunPitch(p, (p.gunPitch || 0) + dir * GUN_PITCH_RATE * dt);
-    if (scopeOn) scopePitch = clamp(p.gunPitch, SCOPE_MIN_PITCH, SCOPE_MAX_PITCH);
+    if (scopeOn) { const lim = gunPitchLimits(p); scopePitch = clamp(p.gunPitch, lim.min, lim.max); }
   }
   if (scopeOn && view3D) p.gunPitch = clampGunPitch(p, scopePitch);
 }
@@ -2571,7 +2571,7 @@ function changePlayerGunPitch(delta) {
   if (!G || G.bomber || !G.player || !G.player.alive) return;
   const p = G.player;
   p.gunPitch = clampGunPitch(p, (p.gunPitch || 0) + delta);
-  if (scopeOn) scopePitch = clamp(p.gunPitch, SCOPE_MIN_PITCH, SCOPE_MAX_PITCH);
+  if (scopeOn) { const lim = gunPitchLimits(p); scopePitch = clamp(p.gunPitch, lim.min, lim.max); }
 }
 
 // Управление танком гостя на стороне хоста: ввод приходит по сети 20 раз в секунду
@@ -2866,7 +2866,7 @@ function fire(t) {
   t.recoil = 1;
   const spread = (Math.random() - 0.5) * 2 * spec.spread * (t.isPlayer || t.human ? 1 : 1.6);
   const a = t.turretAngle + spread;
-  const pitch = clamp(t.gunPitch || 0, -1.25, 1.25);
+  const pitch = clamp(t.gunPitch || 0, -1.25, 1.55);
   const cp = Math.cos(pitch), sp = Math.sin(pitch);
   const tx = t.x + Math.cos(t.angle) * s.turretX, ty = t.y + Math.sin(t.angle) * s.turretX;
   const barrel = s.gunStart + s.gunLen * cp;
@@ -6900,7 +6900,7 @@ function pushTank3(t, burnt) {
   const rec = (t.recoil || 0) * 8;
   _camo = burnt ? null : { base: pal.base, roof: pal.roof, a: rgbOf(TANKS[type].camoA), b: rgbOf(TANKS[type].camoB) };
   const prevGunPitch = _gunPitch;
-  _gunPitch = burnt ? 0 : clamp(t.gunPitch || 0, -0.5, 1.25);
+  _gunPitch = burnt ? 0 : clamp(t.gunPitch || 0, -0.5, 1.55);
   buildRealTank(type, P, TP, pal, rec);
   _gunPitch = prevGunPitch;
   _camo = null;
