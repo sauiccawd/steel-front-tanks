@@ -535,7 +535,7 @@ const YaPlatform = {
 };
 
 /* ================= Характеристики танков ================= */
-const TANK_ORDER = ['ms1', 't26', 'kv1', 'kv2', 't34', 't70', 'is2', 't44', 'is3', 'pz2', 'pz3', 'pz4', 'panther', 'tiger1', 'leopard', 'maus', 'tiger2', 'm3stuart', 'chaffee', 'm18', 'm4', 'm6', 'sherman', 'firefly', 'm26'];
+const TANK_ORDER = ['ms1', 't26', 'kv1', 'kv2', 't34', 't70', 'is2', 't44', 'is3', 'shilka', 'pz2', 'pz3', 'pz4', 'panther', 'tiger1', 'leopard', 'maus', 'tiger2', 'gepard', 'm3stuart', 'chaffee', 'm18', 'm4', 'm6', 'sherman', 'firefly', 'm26', 'patriot'];
 const TANKS = {
   is3: {
     name: 'ИС-3', nation: 'СССР', cls: 'Тяжёлый танк',
@@ -761,6 +761,36 @@ const TANKS = {
     radius: 43, base: '#5e6b4a', camoA: '#4b5839', camoB: '#76855d', track: 14,
     desc: '«Шерман» с длинной 17-фунтовой пушкой: мощный точный выстрел на дальней дистанции. Броня средняя — держитесь за укрытиями и союзниками.',
     bars: { armor: 50, power: 72, rate: 66, speed: 80 }
+  },
+  shilka: {
+    name: 'Шилка', nation: 'СССР', cls: 'Зенитная установка',
+    hp: 900, speed: 215, accel: 190, hullTurn: 1.8, turretTurn: 3.2,
+    damage: 28, reload: 0.22, shellSpeed: 1400, range: 820, spread: 0.035,
+    frontArmor: 0.82, sideArmor: 0.95, rearArmor: 1.2, ricochet: 0.08,
+    radius: 42, base: '#5c6b46', camoA: '#4a5939', camoB: '#76865c', track: 14,
+    desc: 'ЗСУ-23-4 «Шилка»: счетверённая 23-мм автоматическая пушка и радиолокационный комплекс. Автоматически обстреливает и сбивает самолёты противника.',
+    bars: { armor: 58, power: 38, rate: 100, speed: 68 },
+    aa: true, aaRange: 980, aaDamage: 5, aaRate: 0.13, aaHit: 0.62
+  },
+  gepard: {
+    name: 'Гепард', nation: 'Германия', cls: 'Зенитная установка',
+    hp: 940, speed: 225, accel: 200, hullTurn: 1.85, turretTurn: 3.0,
+    damage: 32, reload: 0.2, shellSpeed: 1450, range: 860, spread: 0.03,
+    frontArmor: 0.85, sideArmor: 0.96, rearArmor: 1.2, ricochet: 0.08,
+    radius: 42, base: '#59684a', camoA: '#46543a', camoB: '#73825b', track: 14,
+    desc: '«Гепард»: спаренная 35-мм автоматическая пушка и две РЛС. Быстрая зенитная установка, автоматически сбивающая самолёты противника.',
+    bars: { armor: 60, power: 40, rate: 96, speed: 70 },
+    aa: true, aaRange: 1050, aaDamage: 8, aaRate: 0.18, aaHit: 0.68
+  },
+  patriot: {
+    name: 'Пэтриот', nation: 'США', cls: 'Зенитная установка',
+    hp: 820, speed: 150, accel: 130, hullTurn: 1.5, turretTurn: 1.9,
+    damage: 60, reload: 0.9, shellSpeed: 1200, range: 900, spread: 0.025,
+    frontArmor: 1.0, sideArmor: 1.1, rearArmor: 1.2, ricochet: 0.04,
+    radius: 45, base: '#5f6b4a', camoA: '#4c583b', camoB: '#7a855f', track: 12,
+    desc: 'MIM-104 «Пэтриот»: пусковая установка с четырьмя зенитными ракетами. Дальняя зенитная оборона, автоматически поражающая самолёты противника.',
+    bars: { armor: 55, power: 65, rate: 70, speed: 42 },
+    aa: true, aaRange: 1450, aaDamage: 38, aaRate: 1.8, aaHit: 0.9
   }
 };
 const SHAPES = {
@@ -788,7 +818,10 @@ const SHAPES = {
   maus:     { len: 152, wid: 100, trackW: 20, turretX: 4, turretR: 32, gunStart: 30, gunLen: 78, gunW: 7.6, brake: 1 },
   chaffee:  { len: 88, wid: 56, trackW: 11, turretX: 2, turretR: 16, gunStart: 16, gunLen: 46, gunW: 3.8, brake: 0 },
   m6:       { len: 118, wid: 80, trackW: 16, turretX: 2, turretR: 24, gunStart: 24, gunLen: 70, gunW: 5.8, brake: 1 },
-  firefly:  { len: 100, wid: 70, trackW: 14, turretX: 2, turretR: 20, gunStart: 20, gunLen: 72, gunW: 5.0, brake: 1 }
+  firefly:  { len: 100, wid: 70, trackW: 14, turretX: 2, turretR: 20, gunStart: 20, gunLen: 72, gunW: 5.0, brake: 1 },
+  shilka:   { len: 100, wid: 74, trackW: 14, turretX: -1, turretR: 19, gunStart: 13, gunLen: 30, gunW: 4.2, brake: 0 },
+  gepard:   { len: 108, wid: 74, trackW: 14, turretX: -2, turretR: 19, gunStart: 14, gunLen: 48, gunW: 3.6, brake: 0 },
+  patriot:  { len: 118, wid: 68, trackW: 12, turretX: -6, turretR: 22, gunStart: 20, gunLen: 30, gunW: 8.0, brake: 0 }
 };
 /* ================= Ветки исследований по нациям ================= */
 const NATIONS = [
@@ -809,7 +842,8 @@ const RESEARCH = {
     { id: 't70', tier: 3, cost: 1900, parent: 't26' },
     { id: 'is2', tier: 3, cost: 3000, parent: 'kv2' },
     { id: 't44', tier: 4, cost: 4200, parent: 't34' },
-    { id: 'is3', tier: 4, cost: 4500, parent: 'is2' }
+    { id: 'is3', tier: 4, cost: 4500, parent: 'is2' },
+    { id: 'shilka', tier: 4, cost: 3900, parent: 't44' }
   ],
   ger: [
     { id: 'pz2', tier: 1, cost: 0, parent: null },
@@ -819,7 +853,8 @@ const RESEARCH = {
     { id: 'tiger1', tier: 3, cost: 3200, parent: 'pz4' },
     { id: 'leopard', tier: 4, cost: 4400, parent: 'panther' },
     { id: 'tiger2', tier: 4, cost: 4800, parent: 'tiger1' },
-    { id: 'maus', tier: 4, cost: 7500, parent: 'tiger2' }
+    { id: 'maus', tier: 4, cost: 7500, parent: 'tiger2' },
+    { id: 'gepard', tier: 4, cost: 4200, parent: 'leopard' }
   ],
   usa: [
     { id: 'm3stuart', tier: 1, cost: 0, parent: null },
@@ -829,7 +864,8 @@ const RESEARCH = {
     { id: 'm6', tier: 3, cost: 3300, parent: 'm4' },
     { id: 'sherman', tier: 3, cost: 2500, parent: 'm4' },
     { id: 'firefly', tier: 4, cost: 4200, parent: 'sherman' },
-    { id: 'm26', tier: 4, cost: 4500, parent: 'sherman' }
+    { id: 'm26', tier: 4, cost: 4500, parent: 'sherman' },
+    { id: 'patriot', tier: 4, cost: 4600, parent: 'm26' }
   ]
 };
 const NODE = {};
@@ -921,7 +957,7 @@ function calcResearchReward(r) {
 // Весовые классы для подбора боя: лёгкие машины не попадают в бой против тяжёлых и средних
 function classPool(type) {
   const light = !!(TANKS[type] && TANKS[type].light);
-  return TANK_ORDER.filter(t => !!TANKS[t].light === light);
+  return TANK_ORDER.filter(t => !!TANKS[t].light === light && !TANKS[t].aa);
 }
 /* ================= Музыка главного меню (процедурный марш, Web Audio) ================= */
 const MENU_MUSIC_VOL = 0.24;
@@ -1163,7 +1199,7 @@ function createBattle(playerType, seed) {
     state: 'battle', seed, playerType,
     bg: null, bgCtx: null,
     tanks: [], shells: [], particles: [], texts: [], flashes: [], wrecks: [], obstacles: [], bushes: [],
-    bombs: [], bomber: null,
+    bombs: [], bomber: null, planes: [], tracers: [], planeRespawnT: 12,
     marks: [], scorches: [], decals: [],
     time: 0, shake: 0, hitFlash: 0, fireHeld: false, smokeT: 0,
     cam: { x: 0, y: 0 }, zoom: 0.85,
@@ -1310,10 +1346,12 @@ function spawnTanks(g) {
 
 /* ================= Режим бомбардировщика ================= */
 const BOMBER_G = 980, BOMBER_ALT = 430, BOMBER_MAX_BOMBS = 12;
+let bomberZsuCycle = 0;
 function makeBomber() {
   return {
     x: WORLD * 0.25, y: WORLD / 2, angle: 0, speed: 340, alt: BOMBER_ALT, bank: 0,
-    bombs: BOMBER_MAX_BOMBS, maxBombs: BOMBER_MAX_BOMBS, reload: 0, cooldown: 0, prop: 0
+    bombs: BOMBER_MAX_BOMBS, maxBombs: BOMBER_MAX_BOMBS, reload: 0, cooldown: 0, prop: 0,
+    alive: true, hp: 120, maxHp: 120
   };
 }
 function startBomberBattle() {
@@ -1332,6 +1370,17 @@ function startBomberBattle() {
   if (ground) {
     ground.human = null;
     ground.ai = { seed: Math.random() * 100, circleDir: Math.random() < 0.5 ? -1 : 1, aimLock: 0, thinkT: 0, unstickT: 0, stuckT: 0, prefMul: 0.78, target: null };
+  }
+  // Вражеская ЗСУ прикрывает танковую группу от бомбардировщика (тип циклически меняется)
+  const zsuPool = ['shilka', 'gepard', 'patriot'];
+  const zsuType = zsuPool[bomberZsuCycle++ % zsuPool.length];
+  const foes = G.tanks.filter(t => t.team === 'enemy');
+  const victim = foes[foes.length - 1];
+  if (victim) {
+    const idx = G.tanks.indexOf(victim);
+    const zsu = makeTank(zsuType, 'enemy', victim.x, victim.y, victim.angle, false, victim.id);
+    G.tanks[idx] = zsu;
+    G.bomberZsu = zsu;
   }
   G.bomber = makeBomber();
   G.bombs = [];
@@ -1391,6 +1440,7 @@ function updateBombs(dt) {
 function updateBomber(dt) {
   const b = G.bomber;
   if (!b) return;
+  if (b.alive === false) { updateBombs(dt); return; }
   if (G.state === 'battle') {
     let th = 0, turn = 0;
     if (keys.has('KeyW') || keys.has('ArrowUp')) th += 1;
@@ -1414,6 +1464,112 @@ function updateBomber(dt) {
     if ((G.fireHeld || keys.has('Space')) && b.cooldown <= 0 && b.bombs > 0) dropBomb(b);
   }
   updateBombs(dt);
+}
+
+/* ================= Зенитные установки и самолёты-цели ================= */
+function makeAIPlane(team) {
+  const anchor = G && (G.player || (G.tanks && G.tanks.find(t => t.isPlayer)));
+  const cx = anchor ? clamp(anchor.x + 480, 620, WORLD - 620) : WORLD / 2;
+  const cy = anchor ? clamp(anchor.y, 620, WORLD - 620) : WORLD / 2;
+  const radius = 460;
+  const orbit = -Math.PI / 2 + Math.random() * 1.6;
+  const dir = Math.random() < 0.5 ? 1 : -1;
+  return {
+    team: team || 'enemy', x: cx + Math.cos(orbit) * radius, y: cy + Math.sin(orbit) * radius,
+    angle: orbit + Math.PI / 2 * dir, orbit, dir, radius, speed: 275, alt: 360,
+    bank: -dir * 0.25, hp: 160, maxHp: 160, alive: true, prop: Math.random() * 10,
+    name: 'Бомбардировщик'
+  };
+}
+function spawnEnemyPlane() {
+  if (!G || G.bomber) return;
+  if (!G.planes) G.planes = [];
+  G.planes.push(makeAIPlane('enemy'));
+}
+function updatePlanes(dt) {
+  if (!G) return;
+  if (!G.planes) G.planes = [];
+  const anchor = G.player || (G.tanks && G.tanks.find(t => t.isPlayer));
+  const cx = anchor ? clamp(anchor.x + 480, 620, WORLD - 620) : WORLD / 2;
+  const cy = anchor ? clamp(anchor.y, 620, WORLD - 620) : WORLD / 2;
+  for (const p of G.planes) {
+    if (!p.alive) continue;
+    p.orbit += p.dir * (p.speed / p.radius) * dt;
+    p.x = cx + Math.cos(p.orbit) * p.radius;
+    p.y = cy + Math.sin(p.orbit) * p.radius;
+    p.angle = p.orbit + (Math.PI / 2) * p.dir;
+    p.bank = -p.dir * 0.26;
+    p.prop += dt * 32;
+  }
+  G.planes = G.planes.filter(p => p.alive);
+  const isAA = !G.bomber && TANKS[G.playerType] && TANKS[G.playerType].aa;
+  if (isAA) {
+    const hasPlane = G.planes.some(p => p.alive && p.team === 'enemy');
+    if (hasPlane) G.planeRespawnT = 10;
+    else {
+      G.planeRespawnT = (G.planeRespawnT == null ? 8 : G.planeRespawnT) - dt;
+      if (G.planeRespawnT <= 0) { spawnEnemyPlane(); G.planeRespawnT = 10; }
+    }
+  }
+}
+function downBomber() {
+  const b = G && G.bomber;
+  if (!b || b.alive === false) return;
+  b.alive = false;
+  explode(b.x, b.y, 2.2);
+  addFeed('Бомбардировщик сбит зенитной установкой!', 'enemy');
+  G.shake = Math.max(G.shake, 20);
+  endBattle(false);
+}
+function updateAA(dt) {
+  if (!G) return;
+  if (!G.tracers) G.tracers = [];
+  for (const t of G.tanks) {
+    if (!t.alive || !t.spec.aa) continue;
+    const rate = t.spec.aaRate || 0.25, range = t.spec.aaRange || 1000;
+    if (t.aaTimer == null) t.aaTimer = Math.random() * rate;
+    let target = null, kind = null, best = 1e9;
+    if (G.bomber && G.bomber.alive !== false && t.team === 'enemy') {
+      const d = Math.hypot(G.bomber.x - t.x, G.bomber.y - t.y);
+      if (d <= range) { target = G.bomber; kind = 'bomber'; best = d; }
+    }
+    if (G.planes) for (const p of G.planes) {
+      if (!p.alive || p.team === t.team) continue;
+      const d = Math.hypot(p.x - t.x, p.y - t.y);
+      if (d <= range && d < best) { target = p; kind = 'plane'; best = d; }
+    }
+    if (!target) { t.aaTimer = Math.min(t.aaTimer, 0.2); continue; }
+    t.aaTimer -= dt;
+    if (t.aaTimer > 0) continue;
+    t.aaTimer = rate;
+    const ang = Math.atan2(target.y - t.y, target.x - t.x);
+    const s = SHAPES[t.type] || { len: 100 };
+    const mx = t.x + Math.cos(ang) * (s.len * 0.3 + 8), my = t.y + Math.sin(ang) * (s.len * 0.3 + 8);
+    const isMissile = t.type === 'patriot';
+    G.tracers.push({ x1: mx, y1: my, x2: target.x, y2: target.y, z2: target.alt || 360, life: isMissile ? 0.35 : 0.13, max: isMissile ? 0.35 : 0.13, big: isMissile });
+    const vol = Math.max(0.25, sfxVol(mx, my));
+    audio.tone(isMissile ? 190 : 640, isMissile ? 70 : 230, isMissile ? 0.28 : 0.055, (isMissile ? 0.2 : 0.08) * vol, 'sawtooth');
+    if (Math.random() > (t.spec.aaHit != null ? t.spec.aaHit : 0.55)) continue;
+    const dmg = Math.round(t.spec.aaDamage || 5);
+    if (kind === 'bomber') {
+      if (target.alive === false) continue;
+      target.hp = Math.max(0, (target.hp == null ? 120 : target.hp) - dmg);
+      G.hitFlash = Math.max(G.hitFlash, 0.5);
+      G.shake = Math.max(G.shake, 5);
+      addText(target.x + rand(-8, 8), target.y - 24, '-' + dmg, '#ffb74d', 14);
+      if (target.hp <= 0) downBomber();
+    } else {
+      target.hp -= dmg;
+      addText(target.x + rand(-6, 6), target.y - 20, '-' + dmg, '#fff3c4', 14);
+      if (target.hp <= 0) {
+        target.alive = false;
+        explode(target.x, target.y, 1.8);
+        G.stats.kills++;
+        addFeed('Самолёт противника сбит!', 'ally');
+        G.planeRespawnT = 10;
+      }
+    }
+  }
 }
 
 // Расстановка для сетевого боя: хост играет за 'p1' (команда ally), гость — за 'p2' (команда enemy).
@@ -1692,8 +1848,74 @@ function drawCamo(c, type, isTurret) {
 }
 
 // Рисует танк в локальных координатах: вперёд = +x, центр в (0,0)
+function paintAA2D(c, type, s, spec, turretRel) {
+  const hl = s.len / 2, hw = s.wid / 2, tw = s.trackW;
+  const base = spec.base, roof = '#7c8b60', dark = '#1b1e16';
+  const n0 = type === 'shilka' ? 6 : 7;
+  if (type === 'patriot') {
+    c.fillStyle = '#2a2e22'; c.strokeStyle = '#171a12'; c.lineWidth = 1.8;
+    rr(c, -hl * 0.82, -hw + 2, s.len * 0.82, s.wid - 4, 6); c.fill(); c.stroke();
+    for (const wx of [-40, -25, 15, 31]) for (const sd of [-1, 1]) {
+      c.save(); c.translate(wx, sd * (hw - 6));
+      c.fillStyle = '#1e201a'; c.beginPath(); c.arc(0, 0, 6.2, 0, TAU); c.fill();
+      c.strokeStyle = '#3a3d30'; c.lineWidth = 2; c.stroke();
+      c.fillStyle = base; c.beginPath(); c.arc(0, 0, 2.6, 0, TAU); c.fill();
+      c.restore();
+    }
+    c.fillStyle = base; rr(c, -hl + 4, -hw + 13, s.len - 8, s.wid - 26, 4); c.fill();
+    c.strokeStyle = '#181a12'; c.lineWidth = 2.2; c.stroke();
+    c.fillStyle = roof; rr(c, hl - 22, -hw + 15, 18, s.wid - 30, 3); c.fill(); c.stroke();
+    c.fillStyle = '#263b4a'; rr(c, hl - 8, -hw + 18, 6, s.wid - 36, 2); c.fill();
+    c.save(); c.translate(s.turretX, 0); c.rotate(turretRel);
+    c.fillStyle = '#3d4734'; rr(c, -24, -15, 30, 30, 4); c.fill();
+    for (const yc of [-11.2, -4.2, 2.8, 9.8]) {
+      c.fillStyle = spec.camoA; rr(c, -22, yc, 52, 6.2, 2); c.fill();
+      c.strokeStyle = '#171a12'; c.lineWidth = 1.4; c.stroke();
+      c.fillStyle = '#2b2e23'; rr(c, 28, yc, 4, 6.2, 1); c.fill();
+    }
+    c.restore();
+    c.fillStyle = base; c.beginPath(); c.arc(-hl + 10, 0, 7.6, 0, TAU); c.fill();
+    c.strokeStyle = '#181a12'; c.lineWidth = 1.5; c.stroke();
+    c.fillStyle = '#9aa58a'; c.beginPath(); c.arc(-hl + 10, 0, 4.2, 0, TAU); c.fill();
+    return;
+  }
+  for (const sd of [-1, 1]) {
+    const ty = sd > 0 ? hw - tw : -hw;
+    c.fillStyle = '#1d2018'; rr(c, -hl + 2, ty, s.len - 4, tw, 5); c.fill();
+    c.strokeStyle = '#34382c'; c.lineWidth = 1.8;
+    c.beginPath(); for (let x = -hl + 10; x < hl - 4; x += 8) { c.moveTo(x, ty + 1); c.lineTo(x + 3, ty + tw - 1); } c.stroke();
+    c.fillStyle = '#2f3328';
+    const step = (s.len - 24) / (n0 - 1), x0 = -hl + 12;
+    for (let i = 0; i < n0; i++) { c.beginPath(); c.arc(x0 + i * step, ty + tw / 2, Math.min(tw * 0.38, 6.2), 0, TAU); c.fill(); }
+  }
+  c.fillStyle = base; c.strokeStyle = '#181a12'; c.lineWidth = 2.2;
+  c.beginPath();
+  c.moveTo(-hl + 4, -hw + tw - 1); c.lineTo(hl - 14, -hw + tw - 1); c.lineTo(hl - 2, -hw + tw + 4);
+  c.lineTo(hl - 2, hw - tw - 4); c.lineTo(hl - 14, hw - tw + 1); c.lineTo(-hl + 4, hw - tw + 1); c.closePath();
+  c.fill(); c.stroke();
+  c.fillStyle = roof; c.globalAlpha = 0.35; c.beginPath(); c.ellipse(-2, 0, hl * 0.55, hw - tw - 4, 0, 0, TAU); c.fill(); c.globalAlpha = 1;
+  c.save(); c.translate(s.turretX, 0); c.rotate(turretRel);
+  c.fillStyle = base; c.strokeStyle = '#181a12'; c.lineWidth = 2;
+  c.beginPath(); c.ellipse(0, 0, s.turretR * 1.08, s.turretR * 0.92, 0, 0, TAU); c.fill(); c.stroke();
+  c.fillStyle = roof; c.globalAlpha = 0.35; c.beginPath(); c.ellipse(-2, -2, s.turretR * 0.62, s.turretR * 0.5, 0, 0, TAU); c.fill(); c.globalAlpha = 1;
+  if (type === 'shilka') {
+    c.strokeStyle = dark; c.lineWidth = 2.6;
+    for (const dy of [-4.2, -1.5, 1.5, 4.2]) { c.beginPath(); c.moveTo(s.turretR * 0.55, dy); c.lineTo(s.turretR + 24, dy); c.stroke(); }
+    c.fillStyle = '#4a553b'; c.beginPath(); c.arc(s.turretR * 0.5, 0, 6.5, 0, TAU); c.fill(); c.strokeStyle = '#181a12'; c.lineWidth = 1.5; c.stroke();
+    c.fillStyle = '#4f5745'; c.beginPath(); c.arc(-s.turretR * 0.65, 0, 7.6, 0, TAU); c.fill(); c.stroke();
+    c.fillStyle = '#9aa58a'; c.beginPath(); c.arc(-s.turretR * 0.65, 0, 4.4, 0, TAU); c.fill();
+  } else {
+    c.strokeStyle = dark; c.lineWidth = 3;
+    for (const dy of [-4.5, 4.5]) { c.beginPath(); c.moveTo(s.turretR * 0.5, dy); c.lineTo(s.turretR + 40, dy); c.stroke(); }
+    c.fillStyle = '#3f4936'; c.beginPath(); c.arc(-s.turretR * 0.55, 0, 8.2, 0, TAU); c.fill(); c.strokeStyle = '#181a12'; c.lineWidth = 1.5; c.stroke();
+    c.fillStyle = '#9aa58a'; c.beginPath(); c.arc(-s.turretR * 0.55, 0, 4.8, 0, TAU); c.fill();
+    c.fillStyle = '#303b31'; c.beginPath(); c.arc(s.turretR * 0.3, -5, 4.2, 0, TAU); c.fill(); c.stroke();
+  }
+  c.restore();
+}
 function paintTank(c, type, turretRel, recoil, trackOff, mod) {
   const s = SHAPES[type], spec = TANKS[type];
+  if (spec && spec.aa) { paintAA2D(c, type, s, spec, turretRel); return; }
   const hl = s.len / 2, hw = s.wid / 2, tw = s.trackW;
   const H = s.len / 2 - 4, Wd = hullWidth(type);
   // гусеницы
@@ -1839,7 +2061,8 @@ function drawBomberShadow2D(c, b) {
   c.restore();
 }
 function drawBomber2D(c, b) {
-  const green = '#5c6b47', light = '#7b8b5f', dark = '#3e4a33', glass = '#243b4d', red = '#d24b36';
+  const enemy = b.team === 'enemy';
+  const green = enemy ? '#6b5d47' : '#5c6b47', light = enemy ? '#8c7b5f' : '#7b8b5f', dark = '#3e4a33', glass = '#243b4d', red = enemy ? '#b9412f' : '#d24b36';
   c.save();
   c.translate(b.x, b.y); c.rotate(b.angle);
   const bank = clamp(b.bank || 0, -0.5, 0.5);
@@ -1877,6 +2100,20 @@ function drawBomber2D(c, b) {
     c.fillStyle = red; c.beginPath(); c.arc(-3, sd * 41, 4.2, 0, TAU); c.fill();
   }
   c.restore();
+}
+function drawTracers2D(c) {
+  if (!G.tracers) return;
+  for (const tr of G.tracers) {
+    const a = clamp(tr.life / tr.max, 0, 1);
+    c.save();
+    c.globalAlpha = a * 0.9;
+    c.strokeStyle = tr.big ? '#ffd27a' : '#ffe9b0';
+    c.lineWidth = tr.big ? 3.2 : 1.7;
+    c.beginPath(); c.moveTo(tr.x1, tr.y1); c.lineTo(tr.x2, tr.y2); c.stroke();
+    c.globalAlpha = a * 0.5;
+    c.fillStyle = '#ffdc8c'; c.beginPath(); c.arc(tr.x2, tr.y2, tr.big ? 9 : 4, 0, TAU); c.fill();
+    c.restore();
+  }
 }
 function drawBombs2D(c) {
   if (!G.bombs) return;
@@ -2896,6 +3133,12 @@ function update(dt) {
     G.shells = G.shells.filter(s => s.alive);
   }
   if (G.bomber) updateBomber(dt);
+  updatePlanes(dt);
+  updateAA(dt);
+  if (G.tracers) {
+    for (const tr of G.tracers) tr.life -= dt;
+    G.tracers = G.tracers.filter(tr => tr.life > 0);
+  }
   updateParticles(dt);
   // дым от подбитых машин
   G.smokeT -= dt;
@@ -3231,7 +3474,8 @@ function render() {
     if (b.x + b.r > vx && b.x - b.r < vx + vw2 && b.y + b.r > vy && b.y - b.r < vy + vh2) drawBush(ctx, b);
   }
   for (const w of G.wrecks) drawWreck(ctx, w);
-  if (G.bomber) drawBomberShadow2D(ctx, G.bomber);
+  if (G.bomber && G.bomber.alive !== false) drawBomberShadow2D(ctx, G.bomber);
+  if (G.planes) for (const p of G.planes) if (p.alive) drawBomberShadow2D(ctx, p);
   const alive = G.tanks.filter(t => t.alive).sort((a, b) => a.y - b.y);
   for (const t of alive) drawTank(ctx, t);
   for (const t of alive) drawTankLabel(ctx, t);
@@ -3245,10 +3489,12 @@ function render() {
     ctx.beginPath(); ctx.moveTo(sh.x - ux * 34, sh.y - uy * 34); ctx.lineTo(sh.x, sh.y); ctx.stroke();
     ctx.globalAlpha = 1;
   }
+  drawTracers2D(ctx);
   drawParticles(ctx);
   drawFlashes(ctx);
   drawTexts(ctx);
-  if (G.bomber) drawBomber2D(ctx, G.bomber);
+  if (G.bomber && G.bomber.alive !== false) drawBomber2D(ctx, G.bomber);
+  if (G.planes) for (const p of G.planes) if (p.alive) drawBomber2D(ctx, p);
   drawBombs2D(ctx);
   ctx.restore();
   // Мягкая виньетка по краям кадра
@@ -3286,14 +3532,15 @@ function updateHud() {
       $('pc-name').textContent = 'Пе-2';
       $('pc-class').textContent = 'Бомбардировщик';
     }
-    const hpSigB = 'b|' + b.bombs + '/' + b.maxBombs + '|' + Math.floor(b.reload * 10);
+    const bh = Math.ceil(b.hp == null ? 120 : b.hp), bmax = b.maxHp || 120;
+    const hpSigB = 'b|' + b.bombs + '/' + b.maxBombs + '|' + Math.floor(b.reload * 10) + '|' + bh;
     if (hpSigB !== hudCache.hp) {
       hudCache.hp = hpSigB;
       const pct = clamp(b.bombs / b.maxBombs, 0, 1);
       const fill = $('pc-hp-fill');
       fill.style.width = (pct * 100).toFixed(1) + '%';
       fill.style.background = 'linear-gradient(90deg,#5f9a37,#9ad152)';
-      $('pc-hp-text').textContent = 'Бомбы: ' + b.bombs + ' / ' + b.maxBombs;
+      $('pc-hp-text').textContent = 'Бомбы: ' + b.bombs + ' / ' + b.maxBombs + ' · Прочность ' + Math.max(0, bh) + '/' + bmax;
     }
     let rlB;
     if (b.bombs <= 0) rlB = 'Перезарядка бомб · ' + Math.max(0, 3.2 - b.reload).toFixed(1) + ' с';
@@ -3424,6 +3671,7 @@ function startBattle(tankId) {
   generateMap(G);
   G.baseObstacles = G.obstacles.slice();
   spawnTanks(G);
+  if (TANKS[tankId].aa) spawnEnemyPlane();
   activateBattle();
 }
 
@@ -3447,7 +3695,8 @@ function endBattle(winAlly) {
   if (!G || G.state === 'ending' || G.state === 'result') return;
   const res = {
     win: !!winAlly, winAlly: !!winAlly, time: G.time, damage: G.stats.damage, kills: G.stats.kills,
-    shots: G.stats.shots, hits: G.stats.hits, tankId: G.playerType, bomber: !!G.bomber
+    shots: G.stats.shots, hits: G.stats.hits, tankId: G.playerType, bomber: !!G.bomber,
+    bomberDown: !!(G.bomber && G.bomber.alive === false)
   };
   // В сетевом бою готовим итоги для гостя заранее: их отправим вместе с результатом
   let onlineSend = null;
@@ -3485,6 +3734,7 @@ function showResult() {
   if (r.bomber && !online) $('res-sub').textContent = r.win
     ? 'Наземная группа уничтожила противника при поддержке бомбардировщика.'
     : 'Наземные союзники разбиты. Бомбардировщик возвращается на базу.';
+  if (r.bomberDown && !online) $('res-sub').textContent = 'Бомбардировщик сбит зенитной установкой. Попробуйте обойти ЗСУ или уничтожить её первой.';
   const acc = r.shots ? Math.round(r.hits / r.shots * 100) : 0;
   $('res-stats').innerHTML =
     '<div><span>Время боя</span><strong>' + fmtTime(r.time) + '</strong></div>' +
@@ -5306,11 +5556,194 @@ function buildT44Real(P, TP, pal, rec) {
   pushBarrelX(TP, 23.2 - rec, 26.0 - rec, gunY + 0.4, 4.2, 0.85, dark, 8);
 }
 
+// ЗСУ-23-4 «Шилка»: гусеничное шасси, округлая башня, РЛС-тарелка и счетверённая 23-мм пушка
+function buildShilkaReal(P, TP, pal, rec) {
+  const SH = SHAPES.shilka, half = SH.len / 2, hw = hullWidth('shilka'), w = SH.wid / 2;
+  const base = pal.base, roof = pal.roof, dark = pal.dark, gun = pal.gun, armor = pal.armor, wheelCol = pal.wheel;
+  const hole = [22, 24, 20];
+  const wr = 6.5, wCy = 9.0, roadXs = [-30.8, -18.5, -6.2, 6.2, 18.5, 30.8];
+  for (const sd of [-1, 1]) {
+    const loop = [[-49.5, 10.5], [-47.5, 15.6], [-41, 18.4], [-30, 19.2], [30, 19.2], [41, 18.4], [47.5, 15.6], [49.5, 10.5], [47, 5], [40, 1.4], [24, 0.6], [0, 0.4], [-24, 0.6], [-40, 1.4], [-47, 5]];
+    const zi = hw - 1.0, zo = w - 1.2;
+    extrudeLoop(P, loop, Math.min(sd * zi, sd * zo), Math.max(sd * zi, sd * zo), pal.track, [34, 36, 30]);
+    const zIn = sd * (w - 3.6), zOut = sd * (w + 0.2);
+    for (const wx of roadXs) pushT34Wheel(P, wx, wCy, zIn, zOut, wr, wheelCol, armor, hole);
+    pushT34Wheel(P, 41.5, 9.8, zIn, zOut, 6.4, wheelCol, armor, hole);
+    pushT34Wheel(P, -41.8, 9.8, zIn, zOut, 7.3, wheelCol, armor, hole);
+    const fz0 = Math.min(sd * (hw - 1.8), sd * (w + 1.6)), fz1 = Math.max(sd * (hw - 1.8), sd * (w + 1.6));
+    pushLocalBox(P, -half + 1, half - 2, 19.2, 21.8, fz0, fz1, base, roof);
+    const lz0 = Math.min(sd * (w + 0.8), sd * (w + 1.7)), lz1 = Math.max(sd * (w + 0.8), sd * (w + 1.7));
+    pushLocalBox(P, -half + 1, half - 2, 20.8, 22.2, lz0, lz1, base, roof);
+    addFace([P(half - 2, 21.8, fz0), P(half - 2, 21.8, fz1), P(half + 2.0, 15.0, fz1), P(half + 2.0, 15.0, fz0)], base);
+    addFace([P(-half + 1, 21.8, fz0), P(-half + 1, 21.8, fz1), P(-half - 2.0, 15.0, fz1), P(-half - 2.0, 15.0, fz0)], base);
+    const bz0 = Math.min(sd * (w - 9), sd * (w - 2.5)), bz1 = Math.max(sd * (w - 9), sd * (w - 2.5));
+    pushLocalBox(P, -43, -29, 21.8, 25.4, bz0, bz1, dark, roof);
+  }
+  const wBot = hw * 0.9, wSide = hw, wUp = hw * 0.97, wTop = hw * 0.86;
+  const sect = (x, yb, yt, k) => hullSection(P, x, yb, yt, wBot * k, wSide * k, wUp * k, wTop * k);
+  const rings = [sect(-half + 2, 11, 36.5, 0.95), sect(-half * 0.35, 10, 37.5, 1.0), sect(29, 10, 37.5, 1.0), sect(half - 2, 18.5, 27, 0.9)];
+  pushLoft3(rings, base, base);
+  addFace(rings[0].slice(), base);
+  pushLocalBox(P, 21, 29, 37.5, 38.3, -7, 4, dark, roof);
+  pushLocalBox(P, 42.5, 46.5, 21.8, 24.0, 21.0, 24.0, dark, dark);
+  pushBarrelX(P, 43.5, 47.2, 24.5, 22.5, 2.2, LAMP_RGB, 10);
+  for (const sd of [-1, 1]) pushLocalBox(P, 44.5, 48.5, 17.5, 21.0, Math.min(sd * 15, sd * 18.5), Math.max(sd * 15, sd * 18.5), dark, dark);
+  pushLocalBox(P, -45, -27, 37.55, 38.2, -15, -2, dark, dark);
+  pushLocalBox(P, -45, -27, 37.55, 38.2, 2, 15, dark, dark);
+  pushLocalBox(P, -48, -45, 37.55, 38.0, -16, 16, base, roof);
+  for (const sd of [-1, 1]) pushLocalBox(P, -7, 20, 27.0, 28.0, Math.min(sd * 23.4, sd * 24.3), Math.max(sd * 23.4, sd * 24.3), dark, dark);
+  const tOff = -1.0, tn = 18, phase = Math.PI / tn;
+  pushLoft3([
+    superRing(TP, tOff, 35.8, 0, 17.2, 16.4, tn, 2.5, phase),
+    superRing(TP, tOff, 38.4, 0, 16.8, 16.0, tn, 2.5, phase)
+  ], dark, roof);
+  pushLoft3([
+    superRing(TP, tOff, 36.8, 0, 16.4, 15.6, tn, 2.5, phase),
+    superRing(TP, tOff, 40.2, 0, 17.6, 16.6, tn, 2.9, phase),
+    superRing(TP, tOff, 50.0, 0, 16.0, 15.0, tn, 2.8, phase),
+    superRing(TP, tOff, 56.5, 0, 12.0, 11.0, tn, 2.6, phase),
+    superRing(TP, tOff, 58.8, 0, 7.0, 6.4, tn, 2.4, phase)
+  ], base, roof);
+  pushLocalBox(TP, -14, -10, 56.0, 62.5, -1.4, 1.4, dark, dark);
+  pushLoft3([
+    roundRingX(TP, -14.4, 64.0, 0, 4.8, 4.8, 14, 2.0),
+    roundRingX(TP, -12.2, 64.0, 0, 8.6, 8.6, 14, 2.0),
+    roundRingX(TP, -11.4, 64.0, 0, 7.4, 7.4, 14, 2.0)
+  ], armor, dark);
+  pushLoft3([superRing(TP, 3, 57.0, -5, 4.0, 3.8, 12, 2.2, 0), superRing(TP, 3, 58.2, -5, 3.4, 3.2, 12, 2.2, 0)], roof, roof);
+  pushLocalBox(TP, 1, 7, 55.0, 57.6, 2, 7, dark, roof);
+  for (const sd of [-1, 1]) {
+    pushLocalBox(TP, -12, 4, 45.5, 46.5, Math.min(sd * 16.2, sd * 17.4), Math.max(sd * 16.2, sd * 17.4), dark, dark);
+    pushLocalBox(TP, 8, 12, 49, 53, Math.min(sd * 15.4, sd * 16.5), Math.max(sd * 15.4, sd * 16.5), dark, dark);
+  }
+  const gunY = 48.0, muzzle = SH.gunStart + SH.gunLen - rec;
+  pushLocalBox(TP, 10, 15, 43, 53, -6.5, 6.5, base, roof);
+  for (const dy of [-2.4, 2.4]) for (const dz of [-2.4, 2.4]) {
+    pushBarrelX(TP, 13.0 - rec, muzzle - rec, gunY + dy, dz, 0.95, gun, 8);
+    pushBarrelX(TP, 13.0 - rec, 22.0 - rec, gunY + dy, dz, 1.35, dark, 8);
+  }
+}
+
+// «Гепард»: шасси Leopard 1, спаренные 35-мм пушки, РЛС поиска и сопровождения
+function buildGepardReal(P, TP, pal, rec) {
+  const SH = SHAPES.gepard, half = SH.len / 2, hw = hullWidth('gepard'), w = SH.wid / 2;
+  const base = pal.base, roof = pal.roof, dark = pal.dark, gun = pal.gun, armor = pal.armor, wheelCol = pal.wheel;
+  const hole = [22, 24, 20];
+  const wr = 6.2, wCy = 9.0, roadXs = [-36, -24, -12, 0, 12, 24, 36];
+  for (const sd of [-1, 1]) {
+    const loop = [[-53.8, 10.5], [-51.8, 15.6], [-45, 18.4], [-32, 19.2], [32, 19.2], [45, 18.4], [51.8, 15.6], [53.8, 10.5], [51, 5], [44, 1.4], [24, 0.6], [0, 0.4], [-24, 0.6], [-44, 1.4], [-51, 5]];
+    const zi = hw - 1.0, zo = w - 1.2;
+    extrudeLoop(P, loop, Math.min(sd * zi, sd * zo), Math.max(sd * zi, sd * zo), pal.track, [34, 36, 30]);
+    const zIn = sd * (w - 3.6), zOut = sd * (w + 0.2);
+    for (const wx of roadXs) pushT34Wheel(P, wx, wCy, zIn, zOut, wr, wheelCol, armor, hole);
+    pushT34Wheel(P, 46.2, 9.8, zIn, zOut, 6.0, wheelCol, armor, hole);
+    pushT34Wheel(P, -46.8, 9.8, zIn, zOut, 6.9, wheelCol, armor, hole);
+    const fz0 = Math.min(sd * (hw - 1.8), sd * (w + 1.6)), fz1 = Math.max(sd * (hw - 1.8), sd * (w + 1.6));
+    pushLocalBox(P, -half + 1, half - 2, 19.2, 21.8, fz0, fz1, base, roof);
+    const lz0 = Math.min(sd * (w + 0.8), sd * (w + 1.7)), lz1 = Math.max(sd * (w + 0.8), sd * (w + 1.7));
+    pushLocalBox(P, -half + 1, half - 2, 20.8, 22.2, lz0, lz1, base, roof);
+    addFace([P(half - 2, 21.8, fz0), P(half - 2, 21.8, fz1), P(half + 2.0, 15.0, fz1), P(half + 2.0, 15.0, fz0)], base);
+    addFace([P(-half + 1, 21.8, fz0), P(-half + 1, 21.8, fz1), P(-half - 2.0, 15.0, fz1), P(-half - 2.0, 15.0, fz0)], base);
+    const bz0 = Math.min(sd * (w - 9), sd * (w - 2.5)), bz1 = Math.max(sd * (w - 9), sd * (w - 2.5));
+    pushLocalBox(P, -46, -31, 21.8, 25.8, bz0, bz1, dark, roof);
+  }
+  const wBot = hw * 0.86, wSide = hw, wUp = hw * 0.95, wTop = hw * 0.82;
+  const sect = (x, yb, yt, k) => hullSection(P, x, yb, yt, wBot * k, wSide * k, wUp * k, wTop * k);
+  const rings = [sect(-half + 2, 11, 35.5, 0.95), sect(-half * 0.35, 9.5, 38, 1.0), sect(32, 9.5, 38, 1.0), sect(half - 1, 18.5, 26.5, 0.88)];
+  pushLoft3(rings, base, base);
+  addFace(rings[0].slice(), base);
+  pushLocalBox(P, 23, 31, 38.0, 38.8, -8, 3, dark, roof);
+  pushLocalBox(P, 45, 49, 21.8, 24.2, -26, -22.5, dark, dark);
+  pushBarrelX(P, 46, 50, 24.8, -24, 2.2, LAMP_RGB, 10);
+  for (const sd of [-1, 1]) pushLocalBox(P, 47, 51, 17.5, 21.0, Math.min(sd * 15, sd * 18.5), Math.max(sd * 15, sd * 18.5), dark, dark);
+  pushLocalBox(P, -49, -30, 38.05, 38.7, -15, -2, dark, dark);
+  pushLocalBox(P, -49, -30, 38.05, 38.7, 2, 15, dark, dark);
+  for (const sd of [-1, 1]) pushLocalBox(P, -8, 24, 27.0, 28.0, Math.min(sd * 23.2, sd * 24.1), Math.max(sd * 23.2, sd * 24.1), dark, dark);
+  const tOff = -2.0;
+  const plan = (xr, xf, y, zw, bev) => [
+    TP(xf - bev, y, -zw), TP(xf, y, -zw + bev), TP(xf, y, zw - bev), TP(xf - bev, y, zw),
+    TP(xr + bev, y, zw), TP(xr, y, zw - bev), TP(xr, y, -zw + bev), TP(xr + bev, y, -zw)
+  ];
+  pushLoftSharp([plan(-21.0, 17.5, 36.2, 18.2, 2.8), plan(-20.8, 17.0, 38.4, 17.6, 2.8)], dark, roof);
+  pushLoftSharp([
+    plan(-20.5, 16.8, 37.2, 17.2, 2.8),
+    plan(-20.0, 15.6, 51.0, 16.8, 2.6),
+    plan(-19.5, 15.4, 57.0, 16.2, 2.6),
+    plan(-18.8, 15.0, 59.2, 14.5, 2.8)
+  ], base, roof);
+  pushLocalBox(TP, -14, -10, 56.5, 63.0, -1.4, 1.4, dark, dark);
+  pushLoft3([
+    roundRingX(TP, -16.0, 65.0, 0, 5.2, 5.2, 14, 2.0),
+    roundRingX(TP, -13.6, 65.0, 0, 9.4, 9.4, 14, 2.0),
+    roundRingX(TP, -12.8, 65.0, 0, 8.2, 8.2, 14, 2.0)
+  ], armor, dark);
+  pushLoft3([superRing(TP, 7, 56.0, 4.0, 3.6, 3.4, 12, 2.2, 0), superRing(TP, 7, 58.4, 4.0, 2.8, 2.6, 12, 2.2, 0)], roof, roof);
+  pushLoft3([superRing(TP, 1, 56.8, -7.5, 4.0, 3.8, 12, 2.2, 0), superRing(TP, 1, 58.0, -7.5, 3.4, 3.2, 12, 2.2, 0)], roof, roof);
+  pushLocalBox(TP, 3, 9, 54.8, 57.4, 1, 6, dark, roof);
+  for (const sd of [-1, 1]) {
+    pushLocalBox(TP, -14, 0, 46.0, 47.0, Math.min(sd * 16.2, sd * 17.4), Math.max(sd * 16.2, sd * 17.4), dark, dark);
+    pushLocalBox(TP, 6, 10, 50, 54, Math.min(sd * 15.5, sd * 16.6), Math.max(sd * 15.5, sd * 16.6), dark, dark);
+  }
+  const gunY = 49.2, muzzle = SH.gunStart + SH.gunLen - rec;
+  pushLocalBox(TP, 10, 16, 43, 55, -8, 8, base, roof);
+  for (const sd of [-1, 1]) {
+    pushBarrelX(TP, 13.0 - rec, muzzle - rec, gunY, sd * 4.4, 1.25, gun, 10);
+    pushBarrelX(TP, 12.0 - rec, 26.0 - rec, gunY, sd * 4.4, 1.9, base, 10);
+    pushBarrelX(TP, muzzle - 8 - rec, muzzle - rec, gunY, sd * 4.4, 1.65, dark, 10);
+  }
+}
+
+// MIM-104 «Пэтриот»: пусковая установка на шасси с четырьмя наклонными транспортно-пусковыми контейнерами
+function buildPatriotReal(P, TP, pal, rec) {
+  const SH = SHAPES.patriot, half = SH.len / 2, hw = hullWidth('patriot'), w = SH.wid / 2;
+  const base = pal.base, roof = pal.roof, dark = pal.dark, armor = pal.armor, wheelCol = pal.wheel;
+  const glass = [36, 58, 76], lamp = LAMP_RGB;
+  for (const sd of [-1, 1]) {
+    for (const wx of [-40, -25, 15, 31]) {
+      const zIn = sd * (w - 4.6), zOut = sd * (w - 0.5);
+      pushWheelSide(P, wx, 7.9, zIn, zOut, 7.6, 14, wheelCol, armor);
+      pushWheelSide(P, wx, 7.9, zOut, zOut + sd * 0.55, 2.5, 10, dark, dark);
+    }
+  }
+  pushLocalBox(P, -50, 46, 14, 20, -16, 16, dark, dark);
+  pushLocalBox(P, 26, 46, 18, 37, -14, 14, base, roof);
+  pushLocalBox(P, 46, 52, 18, 29, -12, 12, base, roof);
+  pushLocalBox(P, 44, 47, 28, 35, -11.5, 11.5, glass, glass);
+  pushLocalBox(P, 52, 53.5, 20, 28, -8, 8, dark, dark);
+  pushLocalBox(P, 52, 56, 14, 19, -15, 15, dark, dark);
+  for (const sd of [-1, 1]) {
+    pushLocalBox(P, 51.5, 53.5, 23, 26.5, Math.min(sd * 9, sd * 12), Math.max(sd * 9, sd * 12), lamp, lamp);
+    pushLocalBox(P, 40, 43, 19, 26, Math.min(sd * 15.5, sd * 17), Math.max(sd * 15.5, sd * 17), dark, dark);
+    pushLocalBox(P, -51, -46, 14, 22, Math.min(sd * 15.5, sd * 17), Math.max(sd * 15.5, sd * 17), dark, dark);
+  }
+  pushLocalBox(P, -51, 26, 18, 24, -17, 17, base, roof);
+  pushLocalBox(P, -49, -34, 24, 33, -11, 11, dark, roof);
+  pushLocalBox(P, -46, -42, 33, 47, -1.5, 1.5, dark, dark);
+  pushLoft3([
+    roundRingX(P, -49.0, 49.0, 0, 4.2, 4.2, 12, 2.0),
+    roundRingX(P, -46.2, 49.0, 0, 8.2, 8.2, 12, 2.0),
+    roundRingX(P, -45.4, 49.0, 0, 7.0, 7.0, 12, 2.0)
+  ], armor, dark);
+  for (const sd of [-1, 1]) pushLocalBox(P, -49, -45, 0, 17, Math.min(sd * 14.5, sd * 17), Math.max(sd * 14.5, sd * 17), dark, dark);
+  const a = 0.55, ca = Math.cos(a), sa = Math.sin(a);
+  const Q = (u, v, z) => TP(-10 + u * ca - v * sa, 25.5 + u * sa + v * ca, z);
+  pushLocalBox(TP, -15, -3, 21, 28, -10, 10, dark, dark);
+  for (const sd of [-1, 1]) pushLocalBox(Q, -4, 22, -7.2, 7.2, sd * 7.0 - 1.2, sd * 7.0 + 1.2, dark, dark);
+  for (const vc of [-4.2, 4.2]) for (const zc of [-4.2, 4.2]) {
+    pushLocalBox(Q, 0, 50, vc - 3.5, vc + 3.5, zc - 3.3, zc + 3.3, base, roof);
+    pushLocalBox(Q, 50, 53, vc - 3.5, vc + 3.5, zc - 3.3, zc + 3.3, dark, dark);
+    pushLocalBox(Q, 52.6, 53.4, vc - 1.8, vc + 1.8, zc - 1.8, zc + 1.8, [28, 30, 26], [28, 30, 26]);
+  }
+}
+
 function buildRealTank(type, P, TP, pal, rec) {
   if (type === 'ms1') { buildMS1Real(P, TP, pal, rec); return; }
   if (type === 't34') { buildT34Real(P, TP, pal, rec); return; }
   if (type === 'kv2') { buildKV2Real(P, TP, pal, rec); return; }
   if (type === 't44') { buildT44Real(P, TP, pal, rec); return; }
+  if (type === 'shilka') { buildShilkaReal(P, TP, pal, rec); return; }
+  if (type === 'gepard') { buildGepardReal(P, TP, pal, rec); return; }
+  if (type === 'patriot') { buildPatriotReal(P, TP, pal, rec); return; }
   const cfg = Object.assign({}, REAL_DEF, REAL_TANK[type] || {});
   const SH = SHAPES[type];
   const half = SH.len / 2;
@@ -6808,7 +7241,8 @@ function pushBomber3(b) {
     const yy = y * cb - z * sb, zz = y * sb + z * cb;
     return [b.x + x * c - zz * s, b.alt + yy, b.y + x * s + zz * c];
   };
-  const green = [93, 107, 70], light = [122, 136, 93], dark = [54, 63, 44], glass = [38, 62, 84], red = [190, 52, 42], grey = [112, 114, 106];
+  const enemy = b.team === 'enemy';
+  const green = enemy ? [109, 94, 70] : [93, 107, 70], light = enemy ? [140, 124, 95] : [122, 136, 93], dark = [54, 63, 44], glass = [38, 62, 84], red = [190, 52, 42], grey = [112, 114, 106];
   // фюзеляж, нос и кабина
   pushLocalBox(P, -52, 50, -7, 9, -8, 8, green, light);
   pushLocalBox(P, 50, 61, -5, 6, -5, 5, green, light);
@@ -6989,7 +7423,8 @@ function render3D() {
   // 3. Тени и командные кольца танков
   const ringCol = t => t.isPlayer ? [255, 207, 90] : t.team === 'ally' ? [143, 191, 77] : [224, 83, 60];
   const far2 = 1900 * 1900;
-  if (G.bomber) fillWorldPoly(cam, ellipsePts3(G.bomber.x + 22, G.bomber.y + 16, 82, 32, 10, G.bomber.angle), [0, 0, 0], { fog: false, alpha: 0.17 });
+  if (G.bomber && G.bomber.alive !== false) fillWorldPoly(cam, ellipsePts3(G.bomber.x + 22, G.bomber.y + 16, 82, 32, 10, G.bomber.angle), [0, 0, 0], { fog: false, alpha: 0.17 });
+  if (G.planes) for (const p of G.planes) if (p.alive) fillWorldPoly(cam, ellipsePts3(p.x + 18, p.y + 14, 70, 28, 10, p.angle), [0, 0, 0], { fog: false, alpha: 0.16 });
   if (G.bombs) for (const bm of G.bombs) {
     const sc = 0.45 + 0.55 * clamp(bm.z / BOMBER_ALT, 0, 1);
     fillWorldPoly(cam, ellipsePts3(bm.x + bm.z * 0.04, bm.y + bm.z * 0.04, 8 * sc, 5.5 * sc, 8, 0.2), [0, 0, 0], { fog: false, alpha: 0.2 });
@@ -7032,7 +7467,8 @@ function render3D() {
     if (Math.abs(t.x - tx0) > 1900 || Math.abs(t.y - tz0) > 1900) continue;
     pushTank3(t, false);
   }
-  if (G.bomber) pushBomber3(G.bomber);
+  if (G.bomber && G.bomber.alive !== false) pushBomber3(G.bomber);
+  if (G.planes) for (const p of G.planes) if (p.alive) pushBomber3(p);
   drawFaces3(cam);
 
   // 5. Частицы, снаряды и вспышки; огонь, искры и трассеры — аддитивным свечением
@@ -7096,6 +7532,19 @@ function render3D() {
     ctx.stroke();
     ctx.globalAlpha = 1;
   }
+  if (G.tracers) for (const tr of G.tracers) {
+    const a = clamp(tr.life / tr.max, 0, 1);
+    const p1 = proj3(cam, tr.x1, 76, tr.y1);
+    const p2 = proj3(cam, tr.x2, tr.z2 || 360, tr.y2);
+    if (!p1 || !p2) continue;
+    ctx.globalAlpha = a * 0.9;
+    ctx.strokeStyle = tr.big ? '#ffd27a' : '#ffe9b0';
+    ctx.lineWidth = Math.max(1, (tr.big ? 4 : 2) * Math.max(1, (p1.k + p2.k) * 0.5));
+    ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+    ctx.globalAlpha = a * 0.45;
+    ctx.fillStyle = '#ffdc8c'; ctx.beginPath(); ctx.arc(p2.x, p2.y, Math.max(2, (tr.big ? 10 : 5) * p2.k), 0, TAU); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
   if (G.bombs) for (const bm of G.bombs) {
     const q = proj3(cam, bm.x, bm.z, bm.y);
     if (!q) continue;
