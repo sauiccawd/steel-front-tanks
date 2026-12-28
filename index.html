@@ -4179,6 +4179,246 @@ function tankHullBox(P, x0, x1, y0, yRear, yDeck, fTop, zTop, hw, base, roof, da
   addFace([P(x0, y0, -hw), P(x0, y0, hw), P(x0, yDeck, hw), P(x0, yDeck, -hw)], base);
 }
 
+/* ================= Реалистичные 3D-модели танков ================= */
+const REAL_DEF = {
+  style: 'sloped', hullTop: 44, bowTop: 32, bowBot: 20, wTop: 0.93, wSide: 0.99,
+  wheels: 6, wheelR: 8.2, tRx: 22, tRz: 19, tH: 21, tP: 2.7, tOff: 0,
+  boxy: false, openTop: false, skirts: false, sideArmor: false, fuel: false,
+  spare: false, exhaust: false, cupola: true, bigMantlet: false, rearBox: false,
+  turretN: 16, returnRollers: false
+};
+const REAL_TANK = {
+  // СССР
+  is3:      { style: 'pike', hullTop: 38, bowTop: 24, bowBot: 19, wTop: 0.91, wheels: 6, wheelR: 9.2, tRx: 28, tRz: 22.5, tH: 23, tP: 2.15, tOff: -3, spare: true, exhaust: 'soviet', turretN: 18 },
+  is2:      { style: 'sloped', hullTop: 46, bowTop: 35, bowBot: 21, wTop: 0.95, wheels: 6, wheelR: 9.2, tRx: 25, tRz: 21.5, tH: 27, tP: 2.15, tOff: 1, spare: true, exhaust: 'soviet' },
+  kv2:      { style: 'box', hullTop: 58, bowTop: 50, bowBot: 25, wTop: 0.95, wheels: 6, wheelR: 9.4, tRx: 27, tRz: 25, tH: 42, tP: 4.6, tOff: -4, boxy: true, bigMantlet: true, exhaust: 'soviet', turretN: 14 },
+  kv1:      { style: 'sloped', hullTop: 46, bowTop: 37, bowBot: 22, wTop: 0.95, wheels: 6, wheelR: 9.2, tRx: 24, tRz: 22.5, tH: 24, tP: 3.2, tOff: 0, boxy: true, exhaust: 'soviet', turretN: 14 },
+  t34:      { style: 'sloped', hullTop: 44, bowTop: 29, bowBot: 21, wTop: 0.82, wSide: 0.96, wheels: 5, wheelR: 9.1, tRx: 22, tRz: 19.5, tH: 22, tP: 2.8, tOff: -2, cupola: true, fuel: true, exhaust: 'soviet' },
+  t44:      { style: 'sloped', hullTop: 41, bowTop: 28, bowBot: 19, wTop: 0.85, wSide: 0.96, wheels: 6, wheelR: 8.0, tRx: 21, tRz: 18.5, tH: 19, tP: 2.6, tOff: 0, exhaust: 'soviet' },
+  t70:      { style: 'sloped', hullTop: 34, bowTop: 24, bowBot: 17, wTop: 0.90, wheels: 4, wheelR: 6.9, tRx: 15.5, tRz: 14.5, tH: 16, tP: 2.9, tOff: 0, turretN: 14, cupola: false, exhaust: 'soviet' },
+  t26:      { style: 'box', hullTop: 36, bowTop: 29, bowBot: 21, wTop: 0.95, wheels: 4, wheelR: 6.2, tRx: 14.5, tRz: 13.5, tH: 16, tP: 3.2, tOff: 2, turretN: 12, cupola: false, exhaust: 'soviet' },
+  ms1:      { style: 'box', hullTop: 36, bowTop: 30, bowBot: 24, wTop: 0.96, wheels: 4, wheelR: 6.2, tRx: 14, tRz: 13, tH: 15, tP: 3.6, tOff: -2, turretN: 12, cupola: false, exhaust: 'soviet' },
+  // Германия
+  tiger2:   { style: 'sloped', hullTop: 52, bowTop: 41, bowBot: 26, wTop: 0.96, wheels: 8, wheelR: 7.8, tRx: 28, tRz: 22.5, tH: 23, tP: 3.4, tOff: 0, boxy: true, spare: true, exhaust: 'ger', turretN: 14 },
+  tiger1:   { style: 'box', hullTop: 46, bowTop: 41, bowBot: 26, wTop: 0.96, wheels: 8, wheelR: 8.2, tRx: 25, tRz: 21, tH: 23, tP: 2.7, tOff: -4, spare: true, exhaust: 'ger', returnRollers: true },
+  panther:  { style: 'sloped', hullTop: 46, bowTop: 32, bowBot: 23, wTop: 0.82, wSide: 0.95, wheels: 8, wheelR: 8.1, tRx: 25, tRz: 19.5, tH: 22, tP: 2.8, tOff: -3, skirts: true, spare: true, exhaust: 'ger' },
+  pz4:      { style: 'sloped', hullTop: 40, bowTop: 34, bowBot: 23, wTop: 0.93, wheels: 8, wheelR: 6.4, tRx: 19.5, tRz: 17.5, tH: 21, tP: 3.2, tOff: -1, boxy: true, spare: true, exhaust: 'ger', turretN: 14 },
+  pz3:      { style: 'sloped', hullTop: 38, bowTop: 31, bowBot: 22, wTop: 0.93, wheels: 6, wheelR: 7.0, tRx: 18, tRz: 16.5, tH: 19, tP: 3.1, tOff: -1, boxy: true, exhaust: 'ger', returnRollers: true, turretN: 14 },
+  pz2:      { style: 'box', hullTop: 34, bowTop: 27, bowBot: 20, wTop: 0.94, wheels: 4, wheelR: 6.2, tRx: 15, tRz: 14, tH: 16, tP: 3.1, tOff: 0, boxy: true, cupola: false, exhaust: 'ger', turretN: 12 },
+  leopard:  { style: 'sloped', hullTop: 37, bowTop: 27, bowBot: 20, wTop: 0.88, wheels: 6, wheelR: 7.1, tRx: 19, tRz: 17, tH: 18, tP: 2.9, tOff: 0, exhaust: 'ger', returnRollers: true },
+  maus:     { style: 'box', hullTop: 56, bowTop: 47, bowBot: 30, wTop: 0.95, wheels: 8, wheelR: 11.2, tRx: 32, tRz: 28, tH: 30, tP: 4.4, tOff: -2, boxy: true, bigMantlet: true, skirts: true, exhaust: 'ger', turretN: 14 },
+  // США
+  sherman:  { style: 'cast', hullTop: 46, bowTop: 36, bowBot: 22, wTop: 0.92, wheels: 6, wheelR: 8.4, tRx: 24, tRz: 21.5, tH: 21, tP: 2.75, tOff: 0, sideArmor: true, exhaust: 'us' },
+  m4:       { style: 'cast', hullTop: 44, bowTop: 34, bowBot: 21, wTop: 0.90, wheels: 6, wheelR: 8.2, tRx: 23, tRz: 20.5, tH: 20, tP: 2.75, tOff: 0, exhaust: 'us' },
+  m26:      { style: 'cast', hullTop: 46, bowTop: 35, bowBot: 22, wTop: 0.88, wheels: 6, wheelR: 8.6, tRx: 24, tRz: 19.5, tH: 24, tP: 2.3, tOff: 0, exhaust: 'us' },
+  m18:      { style: 'cast', hullTop: 36, bowTop: 26, bowBot: 18, wTop: 0.86, wheels: 5, wheelR: 8.0, tRx: 18.5, tRz: 16.5, tH: 16, tP: 2.6, tOff: 0, openTop: true, cupola: false, exhaust: 'us' },
+  m3stuart: { style: 'cast', hullTop: 36, bowTop: 29, bowBot: 22, wTop: 0.93, wheels: 4, wheelR: 6.7, tRx: 16, tRz: 14.8, tH: 17, tP: 3.0, tOff: 0, boxy: true, cupola: false, exhaust: 'us', turretN: 14 },
+  chaffee:  { style: 'cast', hullTop: 35, bowTop: 26, bowBot: 19, wTop: 0.88, wheels: 5, wheelR: 6.6, tRx: 16.5, tRz: 15, tH: 16, tP: 2.6, tOff: 0, cupola: false, exhaust: 'us' },
+  m6:       { style: 'box', hullTop: 48, bowTop: 38, bowBot: 24, wTop: 0.94, wheels: 6, wheelR: 8.8, tRx: 25, tRz: 22, tH: 22, tP: 3.1, tOff: 0, boxy: true, exhaust: 'us', returnRollers: true, turretN: 14 },
+  firefly:  { style: 'cast', hullTop: 44, bowTop: 34, bowBot: 21, wTop: 0.90, wheels: 6, wheelR: 8.2, tRx: 23, tRz: 20.5, tH: 20, tP: 2.75, tOff: 0, rearBox: true, exhaust: 'us' }
+};
+
+function pushRoadWheelLite(P, cx, cy, zIn, zOut, r, tireRgb, hubRgb) {
+  pushWheelSide(P, cx, cy, zIn, zOut, r, 10, tireRgb, tireRgb);
+  const d = zOut > zIn ? 1 : -1;
+  pushWheelSide(P, cx, cy, zOut, zOut + d * 1.3, r * 0.44, 6, hubRgb, hubRgb);
+}
+function hullSection(P, x, yBot, yTop, wBot, wSide, wUp, wTop) {
+  const h = Math.max(1, yTop - yBot);
+  const yLow = yBot + h * 0.26, yUp = yBot + h * 0.72;
+  return [
+    P(x, yBot, -wBot), P(x, yBot, wBot), P(x, yLow, wSide), P(x, yUp, wUp),
+    P(x, yTop, wTop), P(x, yTop, -wTop), P(x, yUp, -wUp), P(x, yLow, -wSide)
+  ];
+}
+function superRing(TP, cx, y, cz, rx, rz, n, p, phase) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU + (phase || 0);
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const x = Math.sign(ca) * Math.pow(Math.abs(ca), 2 / p) * rx;
+    const z = Math.sign(sa) * Math.pow(Math.abs(sa), 2 / p) * rz;
+    out.push(TP(cx + x, y, cz + z));
+  }
+  return out;
+}
+function boxRingX(TP, x, cy, cz, hh, hw, bev) {
+  const b = Math.min(hh, hw, Math.max(1, bev || Math.min(hh, hw) * 0.3));
+  const y0 = cy - hh, y1 = cy + hh, z0 = cz - hw, z1 = cz + hw;
+  return [
+    TP(x, y0 + b, z0), TP(x, y0, z0 + b), TP(x, y0, z1 - b), TP(x, y0 + b, z1),
+    TP(x, y1 - b, z1), TP(x, y1, z1 - b), TP(x, y1, z0 + b), TP(x, y1 - b, z0)
+  ];
+}
+function extrudeLoop(P, pts, z0, z1, rgb, sideRgb) {
+  const n = pts.length;
+  for (let i = 0; i < n; i++) {
+    const a = pts[i], b = pts[(i + 1) % n];
+    addFace([P(a[0], a[1], z0), P(b[0], b[1], z0), P(b[0], b[1], z1), P(a[0], a[1], z1)], rgb);
+  }
+  addFace(pts.map(p => P(p[0], p[1], z1)), sideRgb || rgb);
+  addFace(pts.slice().reverse().map(p => P(p[0], p[1], z0)), sideRgb || rgb);
+}
+
+function buildRealTank(type, P, TP, pal, rec) {
+  const cfg = Object.assign({}, REAL_DEF, REAL_TANK[type] || {});
+  const SH = SHAPES[type];
+  const half = SH.len / 2;
+  const hw = hullWidth(type);
+  const w = SH.wid / 2;
+  const base = pal.base, roof = pal.roof, dark = pal.dark, gun = pal.gun, armor = pal.armor, wheelCol = pal.wheel;
+  const wr = cfg.wheelR, wheelCy = wr + 2.2;
+  const trackTop = wheelCy + wr + 1.8;
+  const botY = Math.max(7, wr * 0.9);
+  const topY = cfg.hullTop;
+  const frontX = half - 2;
+  const wTop = hw * cfg.wTop, wSide = hw * cfg.wSide, wBot = hw * 0.9;
+
+  // 1. Ходовая часть: гусеничная лента с наклонными обводами, катки, крылья и экраны
+  for (const sd of [-1, 1]) {
+    const loop = [[-half + 4.5, 1.0], [half - 5.5, 1.0], [half - 1.2, wheelCy * 0.55], [half - 3.8, trackTop], [-half + 3.8, trackTop], [-half - 1.2, wheelCy * 0.62]];
+    const zi = hw - 1.2, zo = w - 2.4;
+    extrudeLoop(P, loop, Math.min(sd * zi, sd * zo), Math.max(sd * zi, sd * zo), pal.track, [34, 36, 31]);
+    const nW = cfg.wheels;
+    const xA = -half + wr + 4.2, xB = half - wr - 4.2;
+    const zIn = sd * (w - 3.4), zOut = sd * (w + 1.5);
+    for (let i = 0; i < nW; i++) {
+      const wx = nW > 1 ? xA + (xB - xA) * (i / (nW - 1)) : 0;
+      pushRoadWheelLite(P, wx, wheelCy, zIn, zOut, wr, wheelCol, armor);
+      if (cfg.returnRollers && i > 0) {
+        const rx = wx - (xB - xA) / (nW - 1) * 0.5;
+        pushRoadWheelLite(P, rx, trackTop - 3.2, sd * (w - 2.2), sd * (w + 0.2), Math.max(2.6, wr * 0.34), wheelCol, armor);
+      }
+    }
+    const fz0 = Math.min(sd * (hw - 2.2), sd * (w + 1.8)), fz1 = Math.max(sd * (hw - 2.2), sd * (w + 1.8));
+    pushLocalBox(P, -half + 1.5, half - 1, trackTop + 0.2, trackTop + 2.6, fz0, fz1, base, roof);
+    // передний и задний грязевые щитки
+    addFace([P(half - 1.6, trackTop + 2.6, fz0), P(half - 1.6, trackTop + 2.6, fz1), P(half + 2.4, trackTop - 0.4, fz1), P(half + 2.4, trackTop - 0.4, fz0)], base);
+    addFace([P(-half + 1.6, trackTop + 2.6, fz0), P(-half + 1.6, trackTop + 2.6, fz1), P(-half - 2.0, trackTop - 0.8, fz1), P(-half - 2.0, trackTop - 0.8, fz0)], base);
+    if (cfg.skirts) {
+      const sz0 = Math.min(sd * (w + 1.2), sd * (w + 2.6)), sz1 = Math.max(sd * (w + 1.2), sd * (w + 2.6));
+      pushLocalBox(P, -half + 4, half - 4, wheelCy - 1.5, trackTop + 2.4, sz0, sz1, base, dark);
+    }
+    if (cfg.sideArmor) {
+      const sz0 = Math.min(sd * (hw + 0.3), sd * (hw + 2.8)), sz1 = Math.max(sd * (hw + 0.3), sd * (hw + 2.8));
+      pushLocalBox(P, -half + 5, half - 5, botY + 12, topY - 3, sz0, sz1, armor, armor);
+      for (let bx = -half + 12; bx < half - 10; bx += 14) pushLocalBox(P, bx - 1.2, bx + 1.2, botY + 15, topY - 6, sd * (hw + 2.8) - 0.7, sd * (hw + 2.8) + 0.7, dark, dark);
+    }
+  }
+
+  // 2. Броневой корпус: многогранный лофт с наклонными лбами, бортами и кормой
+  const sect = (x, yb, yt, fBot, fSide, fUp, fTop) => hullSection(
+    P, x, yb, yt,
+    wBot * (fBot == null ? 1 : fBot), wSide * (fSide == null ? 1 : fSide),
+    wSide * (fUp == null ? 1 : fUp), wTop * (fTop == null ? 1 : fTop)
+  );
+  let rings;
+  if (cfg.style === 'pike') {
+    rings = [
+      sect(-half + 2, botY, topY, 0.94, 0.96, 1, 0.93),
+      sect(-half * 0.35, botY, topY, 1, 1, 1, 1),
+      sect(half - 26, botY + 0.5, topY, 1, 1, 1, 0.98),
+      sect(half - 8, cfg.bowBot, cfg.bowTop, 0.55, 0.72, 0.66, 0.52),
+      sect(half + 2, cfg.bowBot + 1, cfg.bowTop + 2, 0.12, 0.17, 0.16, 0.10)
+    ];
+  } else if (cfg.style === 'cast') {
+    const nt = Math.max(cfg.bowTop, cfg.bowBot + 8);
+    rings = [
+      sect(-half + 2, botY, topY, 0.94, 0.96, 1, 0.93),
+      sect(-half * 0.35, botY, topY, 1, 1, 1, 1),
+      sect(frontX - 14, botY, topY, 1, 1, 1, 0.98),
+      sect(frontX - 4, cfg.bowBot + 1, nt - 1, 0.96, 0.97, 0.95, 0.88),
+      sect(Math.min(half, frontX + 1), cfg.bowBot + 3, Math.max(cfg.bowBot + 7, nt - 3), 0.72, 0.78, 0.70, 0.58)
+    ];
+  } else if (cfg.style === 'box') {
+    rings = [
+      sect(-half + 2, botY, topY, 0.95, 0.97, 1, 0.94),
+      sect(-half * 0.3, botY, topY, 1, 1, 1, 1),
+      sect(frontX - 10, botY, topY, 1, 1, 1, 0.98),
+      sect(frontX, cfg.bowBot, cfg.bowTop, 0.96, 0.97, 0.97, 0.94)
+    ];
+  } else {
+    rings = [
+      sect(-half + 2, botY, topY, 0.94, 0.96, 1, 0.92),
+      sect(-half * 0.35, botY, topY, 1, 1, 1, 1),
+      sect(frontX - 11, botY, topY, 1, 1, 1, 0.97),
+      sect(frontX, cfg.bowBot, cfg.bowTop, 0.94, 0.97, 0.93, 0.86)
+    ];
+  }
+  pushLoft3(rings, base, base);
+  addFace(rings[0].slice(), base);
+
+  // Детали корпуса: жалюзи, люк механика-водителя, буксирные крюки, фары, выхлоп, запасные траки
+  for (const sd of [-1, 1]) {
+    pushLocalBox(P, -half + 9, -half * 0.3, topY + 0.1, topY + 1.4, sd * wTop * 0.36 - wTop * 0.17, sd * wTop * 0.36 + wTop * 0.17, dark, dark);
+    if (cfg.exhaust) pushLocalBox(P, -half - 1.6, -half + 3.4, topY - 11, topY - 3, sd * wTop * 0.48 - 2.4, sd * wTop * 0.48 + 2.4, dark, dark);
+    if (cfg.spare) pushLocalBox(P, half - 25, half - 10, trackTop + 2.7, trackTop + 4.1, Math.min(sd * (hw + 1), sd * (w - 1)), Math.max(sd * (hw + 1), sd * (w - 1)), dark, dark);
+    if (cfg.fuel) pushLocalBox(P, -half + 6, -half + 21, topY + 1, topY + 8.5, Math.min(sd * wTop * 0.62 - 4, sd * wTop * 0.62 + 4), Math.max(sd * wTop * 0.62 - 4, sd * wTop * 0.62 + 4), base, roof);
+    pushLocalBox(P, frontX - 3, frontX + 1, botY + 1.2, botY + 4.2, sd * hw * 0.55 - 1.8, sd * hw * 0.55 + 1.8, dark, dark);
+  }
+  const hx = cfg.style === 'pike' ? half - 34 : frontX - 19;
+  pushLocalBox(P, hx - 4, hx + 4, topY + 0.1, topY + 1.3, -wTop * 0.52, -wTop * 0.16, dark, roof);
+  pushHeadlights(P, frontX - 3.5, trackTop + 2.6, w - 4.2, LAMP_RGB);
+
+  // 3. Башня: супереллипсные сечения дают округлую или гранёную форму под каждый танк
+  const yBase = topY - 1.2;
+  const tH = cfg.tH, rx = cfg.tRx, rz = cfg.tRz, tOff = cfg.tOff || 0;
+  const tn = cfg.turretN || 16, phase = Math.PI / tn;
+  const ringsT = [];
+  if (cfg.boxy) {
+    ringsT.push(superRing(TP, tOff, yBase, 0, rx * 0.90, rz * 0.90, tn, cfg.tP, phase));
+    ringsT.push(superRing(TP, tOff + 0.8, yBase + tH * 0.10, 0, rx, rz, tn, cfg.tP, phase));
+    ringsT.push(superRing(TP, tOff, yBase + tH * 0.80, 0, rx * 0.97, rz * 0.96, tn, cfg.tP, phase));
+    ringsT.push(superRing(TP, tOff - 1.2, yBase + tH * 0.96, 0, rx * 0.90, rz * 0.88, tn, cfg.tP, phase));
+    ringsT.push(superRing(TP, tOff - 1.4, yBase + tH, 0, rx * 0.70, rz * 0.68, tn, cfg.tP, phase));
+  } else {
+    ringsT.push(superRing(TP, tOff + 1, yBase, 0, rx * 0.84, rz * 0.82, tn, cfg.tP, phase));
+    ringsT.push(superRing(TP, tOff + 1.5, yBase + tH * 0.16, 0, rx, rz, tn, cfg.tP, phase));
+    ringsT.push(superRing(TP, tOff, yBase + tH * 0.62, 0, rx * 0.93, rz * 0.91, tn, cfg.tP, phase));
+    ringsT.push(superRing(TP, tOff - 2, yBase + tH * 0.86, 0, rx * 0.78, rz * 0.76, tn, cfg.tP, phase));
+    ringsT.push(superRing(TP, tOff - 2.5, yBase + tH, 0, rx * 0.56, rz * 0.54, tn, cfg.tP, phase));
+  }
+  pushLoft3(ringsT, base, cfg.openTop ? dark : roof);
+
+  const gunY = yBase + tH * 0.52;
+  const gs = SH.gunStart, muzzle = gs + SH.gunLen;
+  if (cfg.openTop) {
+    // открытая сверху башня истребителя танков: тёмный внутренний контур
+    pushLoft3([superRing(TP, tOff - 1.5, yBase + tH - 0.4, 0, rx * 0.54, rz * 0.52, tn, cfg.tP, phase), superRing(TP, tOff - 1.5, yBase + tH - 2.2, 0, rx * 0.40, rz * 0.38, tn, cfg.tP, phase)], dark, dark);
+  } else if (cfg.cupola) {
+    const cR = clamp(rx * 0.24, 4.4, 7.8);
+    const cxC = tOff - rx * 0.22, czC = -rz * 0.38, yT = yBase + tH;
+    pushLoft3([
+      superRing(TP, cxC, yT - 0.5, czC, cR, cR, 10, 2, 0),
+      superRing(TP, cxC, yT + 4.6, czC, cR * 0.84, cR * 0.84, 10, 2, 0)
+    ], roof, roof);
+    pushLocalBox(TP, cxC - cR * 0.45, cxC + cR * 0.45, yT + 4.6, yT + 5.4, czC - cR * 0.45, czC + cR * 0.45, dark, roof);
+  }
+  if (!cfg.openTop) pushLocalBox(TP, tOff + rx * 0.05, tOff + rx * 0.32, yBase + tH - 0.2, yBase + tH + 0.8, rz * 0.10, rz * 0.38, dark, roof);
+  if (cfg.rearBox) pushLocalBox(TP, -rx - 8, -rx + 4, yBase + tH * 0.38, yBase + tH * 0.80, -rz * 0.52, rz * 0.52, dark, base);
+
+  // Маска орудия: сужающийся бронекожух, ствол с утолщением у казённика и дульным тормозом
+  const mHH = cfg.bigMantlet ? tH * 0.34 : Math.max(4.5, tH * 0.24);
+  const mHW = Math.min(rz * 0.68, cfg.bigMantlet ? rz * 0.74 : rz * 0.55);
+  const mX0 = rx * 0.42, mX1 = Math.max(mX0 + 5, gs - 1.5);
+  pushLoft3([
+    boxRingX(TP, mX0, gunY, 0, mHH, mHW, Math.min(mHH, mHW) * 0.35),
+    boxRingX(TP, Math.max(mX0 + 4, mX1 - 3.5), gunY, 0, mHH * 0.88, mHW * 0.86, Math.min(mHH, mHW) * 0.32),
+    boxRingX(TP, mX1, gunY, 0, mHH * 0.60, mHW * 0.56, Math.min(mHH, mHW) * 0.25)
+  ], dark, dark);
+  const gr = Math.max(2.0, SH.gunW * 0.46);
+  const bx0 = Math.min(mX1 - 2, gs - 4) - rec, bx1 = muzzle - rec;
+  pushBarrelX(TP, bx0, Math.min(bx1, bx0 + 11), gunY, 0, gr * 1.32, dark, 10);
+  pushBarrelX(TP, bx0 + 6, bx1, gunY, 0, gr, gun, 10);
+  if (SH.brake) {
+    pushBarrelX(TP, muzzle - 16 - rec, muzzle - 9 - rec, gunY, 0, gr * 1.62, gun, 10);
+    pushBarrelX(TP, muzzle - 6 - rec, muzzle - rec, gunY, 0, gr * 1.62, gun, 10);
+  } else {
+    pushBarrelX(TP, muzzle - 5 - rec, muzzle - rec, gunY, 0, gr * 1.16, gun, 10);
+  }
+  pushBarrelX(TP, mX1 - 1 - rec, Math.min(muzzle - 8, mX1 + 28) - rec, gunY + mHH * 0.22, mHW * 0.42, Math.max(0.9, gr * 0.24), dark, 6);
+}
+
 /* ---------- ИС-3 ---------- */
 function buildIS3(P, TP, pal, rec) {
   const base = pal.base, roof = pal.roof, dark = pal.dark, gun = pal.gun, hw = 25;
@@ -5101,31 +5341,7 @@ function pushTank3(t, burnt) {
   const TP = (x, y, z) => [tpx + x * c2 - z * s2, y, tpz + x * s2 + z * c2];
   const rec = (t.recoil || 0) * 8;
   _camo = burnt ? null : { base: pal.base, roof: pal.roof, a: rgbOf(TANKS[type].camoA), b: rgbOf(TANKS[type].camoB) };
-  if (type === 'is3') buildIS3(P, TP, pal, rec);
-  else if (type === 'is2') buildIS2(P, TP, pal, rec);
-  else if (type === 'tiger2') buildTiger2(P, TP, pal, rec);
-  else if (type === 'tiger1') buildTiger1(P, TP, pal, rec);
-  else if (type === 'sherman') buildSherman(P, TP, pal, rec);
-  else if (type === 'm4') buildM4(P, TP, pal, rec);
-  else if (type === 'm26') buildM26(P, TP, pal, rec);
-  else if (type === 'kv2') buildKV2(P, TP, pal, rec);
-  else if (type === 't34') buildT34(P, TP, pal, rec);
-  else if (type === 'panther') buildPanther(P, TP, pal, rec);
-  else if (type === 'pz4') buildPz4(P, TP, pal, rec);
-  else if (type === 'ms1') buildMS1(P, TP, pal, rec);
-  else if (type === 't26') buildT26(P, TP, pal, rec);
-  else if (type === 'm3stuart') buildM3Stuart(P, TP, pal, rec);
-  else if (type === 'm18') buildM18(P, TP, pal, rec);
-  else if (type === 'pz2') buildPz2(P, TP, pal, rec);
-  else if (type === 't70') buildT70(P, TP, pal, rec);
-  else if (type === 'kv1') buildKV1(P, TP, pal, rec);
-  else if (type === 't44') buildT44(P, TP, pal, rec);
-  else if (type === 'pz3') buildPz3(P, TP, pal, rec);
-  else if (type === 'leopard') buildLeopard(P, TP, pal, rec);
-  else if (type === 'maus') buildMaus(P, TP, pal, rec);
-  else if (type === 'chaffee') buildChaffee(P, TP, pal, rec);
-  else if (type === 'm6') buildM6(P, TP, pal, rec);
-  else if (type === 'firefly') buildFirefly(P, TP, pal, rec);
+  buildRealTank(type, P, TP, pal, rec);
   _camo = null;
 }
 
