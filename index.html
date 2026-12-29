@@ -602,7 +602,7 @@ const YaPlatform = {
 };
 
 /* ================= Характеристики танков ================= */
-const TANK_ORDER = ['ms1', 'ptrd', 't26', 'kv1', 'kv2', 't34', 't70', 'is2', 't44', 'is3', 'shilka', 'pz2', 'pz3', 'pz4', 'panther', 'tiger1', 'leopard', 'maus', 'tiger2', 'gepard', 'm3stuart', 'chaffee', 'm18', 'm4', 'm6', 'sherman', 'firefly', 'm26', 'patriot'];
+const TANK_ORDER = ['ms1', 'ptrd', 't26', 'kv1', 'kv2', 't34', 't70', 'is2', 't44', 'is3', 'shilka', 'pz2', 'panzerfaust', 'pz3', 'pz4', 'panther', 'tiger1', 'leopard', 'maus', 'tiger2', 'gepard', 'm3stuart', 'chaffee', 'm18', 'm4', 'm6', 'sherman', 'firefly', 'm26', 'patriot'];
 // Самолёты: используются в режиме бомбардировщика. Ветка исследований отдельная от танков.
 const AIRCRAFT = {
   air_pe2: {
@@ -826,6 +826,16 @@ const TANKS = {
     desc: 'Быстрый разведчик с 20-мм автоматической пушкой: слабый одиночный выстрел он добирает частым огнём и самой высокой скоростью перезарядки и башни.',
     bars: { armor: 24, power: 22, rate: 100, speed: 96 }
   },
+  panzerfaust: {
+    name: 'Панцерфауст', nation: 'Германия', cls: 'Пехота · гранатомётчик',
+    hp: 280, speed: 118, accel: 430, hullTurn: 2.7, turretTurn: 2.1,
+    damage: 560, reload: 6.2, shellSpeed: 620, range: 560, spread: 0.032,
+    frontArmor: 1.2, sideArmor: 1.2, rearArmor: 1.2, ricochet: 0,
+    radius: 19, light: true, infantry: true, crew: 2, heat: true, rocket: true,
+    base: '#5f6552', camoA: '#4a5142', camoB: '#7a8068', track: 0,
+    desc: 'Два бойца с одноразовым противотанковым гранатомётом «Панцерфауст». Кумулятивная граната пробивает броню даже в лоб, но летит недалеко, а перезарядка очень долгая. Второй номер носит запасные гранаты.',
+    bars: { armor: 10, power: 100, rate: 16, speed: 32 }
+  },
   is2: {
     name: 'ИС-2', nation: 'СССР', cls: 'Тяжёлый танк',
     hp: 1560, speed: 160, accel: 125, hullTurn: 1.3, turretTurn: 1.8,
@@ -1029,6 +1039,7 @@ const SHAPES = {
   ptrd:     { len: 34, wid: 20, trackW: 0, turretX: 0, turretR: 8, gunStart: 8, gunLen: 46, gunW: 2.4, brake: 1 },
   m3stuart: { len: 86, wid: 52, trackW: 11, turretX: 2, turretR: 16, gunStart: 16, gunLen: 40, gunW: 3.6, brake: 0 },
   pz2:      { len: 82, wid: 50, trackW: 11, turretX: 0, turretR: 15, gunStart: 14, gunLen: 44, gunW: 3.2, brake: 0 },
+  panzerfaust: { len: 36, wid: 20, trackW: 0, turretX: 0, turretR: 8, gunStart: 2, gunLen: 34, gunW: 6.0, brake: 0 },
   is2:      { len: 118, wid: 78, trackW: 15, turretX: 2, turretR: 25, gunStart: 24, gunLen: 72, gunW: 6.2, brake: 1 },
   t34:      { len: 100, wid: 72, trackW: 14, turretX: 0, turretR: 21, gunStart: 20, gunLen: 62, gunW: 5.0, brake: 0 },
   t26:      { len: 72, wid: 46, trackW: 10, turretX: 4, turretR: 14, gunStart: 13, gunLen: 32, gunW: 3.2, brake: 0 },
@@ -1076,6 +1087,7 @@ const RESEARCH = {
   ],
   ger: [
     { id: 'pz2', tier: 1, cost: 0, parent: null },
+    { id: 'panzerfaust', tier: 2, cost: 900, parent: 'pz2' },
     { id: 'pz3', tier: 2, cost: 1100, parent: 'pz2' },
     { id: 'pz4', tier: 2, cost: 900, parent: 'pz2' },
     { id: 'panther', tier: 3, cost: 2700, parent: 'pz4' },
@@ -1484,6 +1496,7 @@ const audio = {
     if (type === 'kv2') { this.noise(0.72, 780, 0.72 * vol, 0.9); this.tone(82, 26, 0.52, 0.8 * vol, 'sine'); return; }
     if (type === 'pz2') { this.noise(0.2, 2100, 0.34 * vol, 0.9); this.tone(210, 80, 0.12, 0.28 * vol, 'triangle'); return; }
     if (type === 'ptrd') { this.noise(0.22, 3400, 0.55 * vol, 1.2); this.tone(280, 75, 0.13, 0.34 * vol, 'square'); return; }
+    if (type === 'panzerfaust') { this.noise(0.42, 1500, 0.52 * vol, 0.9); this.tone(160, 44, 0.34, 0.42 * vol, 'sawtooth'); return; }
     const heavy = type === 'is3' || type === 'tiger2' || type === 'is2' || type === 'tiger1' || type === 'm26' || type === 'panther' || type === 'kv1' || type === 'leopard' || type === 'm6' || type === 'maus' || type === 'firefly' || type === 't44';
     this.noise(heavy ? 0.42 : 0.26, heavy ? 1100 : 1700, 0.5 * vol, 0.8);
     this.tone(heavy ? 130 : 170, 38, heavy ? 0.32 : 0.2, 0.55 * vol, 'sine');
@@ -2610,9 +2623,86 @@ function paintInfantry2D(c, type, turretRel, recoil, trackOff, mod, gunPitch) {
   c.restore();
 }
 
+// 2D-вид немецкого расчёта с «Панцерфаустом»: два пехотинца в полевом сером, труба с крупной кумулятивной гранатой
+function paintPanzerfaust2D(c, type, turretRel, recoil, trackOff, mod, gunPitch) {
+  const stride = Math.sin((trackOff || 0) * 0.11);
+  const bob = Math.abs(Math.sin((trackOff || 0) * 0.055)) * 1.0;
+  const tunic = '#646b59', tunicDark = '#4d5546', helmet = '#3e463b';
+  c.save();
+  c.scale(1.24, 1.24);
+  const soldier = (sx, sy, phase, tunicCol) => {
+    c.fillStyle = '#464c40'; c.strokeStyle = '#181a15'; c.lineWidth = 1.2;
+    rr(c, sx - 12 - phase * 1.6, sy - 5.0, 9.5, 4.1, 1.6); c.fill(); c.stroke();
+    rr(c, sx - 12 + phase * 1.6, sy + 0.9, 9.5, 4.1, 1.6); c.fill(); c.stroke();
+    c.fillStyle = tunicCol; c.strokeStyle = '#171a15'; c.lineWidth = 1.5;
+    rr(c, sx - 6.2, sy - 6.2 - bob * 0.4, 13, 12.4, 4.8); c.fill(); c.stroke();
+    c.strokeStyle = 'rgba(25,30,24,0.55)'; c.lineWidth = 1.1;
+    c.beginPath(); c.moveTo(sx - 5.2, sy - 1.0); c.lineTo(sx + 4.2, sy - 1.0); c.stroke();
+    c.fillStyle = tunicCol; c.strokeStyle = '#171a15'; c.lineWidth = 1.1;
+    rr(c, sx + 2.4, sy - 5.7, 7.0, 3.6, 1.8); c.fill(); c.stroke();
+    rr(c, sx + 2.4, sy + 1.9, 7.0, 3.6, 1.8); c.fill(); c.stroke();
+    const hx = sx + 2.0, hy = sy - 0.6 - phase * 0.5;
+    c.fillStyle = '#cfa57d'; c.strokeStyle = '#1b1a14'; c.lineWidth = 1.1;
+    rr(c, hx - 0.6, hy - 3.3, 5.2, 6.0, 2.4); c.fill(); c.stroke();
+    c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.arc(hx + 1.3, hy + 1.6, 5.9, 0, TAU); c.fill();
+    // характерная немецкая каска с расширением к затылку
+    c.fillStyle = helmet; c.strokeStyle = '#12140f'; c.lineWidth = 1.4;
+    c.beginPath(); c.moveTo(hx - 3.8, hy - 4.4); c.lineTo(hx - 7.0, hy - 5.2); c.lineTo(hx - 7.0, hy + 5.2); c.lineTo(hx - 3.8, hy + 4.4);
+    c.quadraticCurveTo(hx + 0.6, hy + 6.4, hx + 4.4, hy + 2.6); c.quadraticCurveTo(hx + 6.2, hy, hx + 4.4, hy - 2.6); c.quadraticCurveTo(hx + 0.6, hy - 6.4, hx - 3.8, hy - 4.4);
+    c.closePath(); c.fill(); c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,0.16)'; c.lineWidth = 1.2;
+    c.beginPath(); c.arc(hx - 0.8, hy - 0.9, 3.0, Math.PI * 1.05, Math.PI * 1.65); c.stroke();
+  };
+  // запасные гранаты в ящике у заряжающего
+  c.fillStyle = '#66573a'; c.strokeStyle = '#1b1a12'; c.lineWidth = 1.2;
+  rr(c, -24, -12.2, 9, 6, 1.3); c.fill(); c.stroke();
+  c.fillStyle = '#9a8a60'; c.fillRect(-23.2, -11.4, 7.4, 1.4);
+  for (const gy of [-10.8, -6.6]) {
+    c.fillStyle = '#4f5640'; c.beginPath(); c.moveTo(-16.2, gy - 1.4); c.lineTo(-12.2, gy); c.lineTo(-16.2, gy + 1.4); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#c5a64a'; c.fillRect(-16.8, gy - 0.7, 1.0, 1.4);
+  }
+  // гранатомётчик справа, заряжающий слева
+  soldier(-3.2, 7.0, stride, tunic);
+  soldier(-14.6, -7.2, -stride, tunicDark);
+  // труба «Панцерфауста» с кумулятивной гранатой
+  c.save();
+  c.translate(-1.2, 1.2);
+  c.rotate(turretRel);
+  const rec = (recoil || 0) * 4.5;
+  // раструб выхлопа и труба
+  c.fillStyle = '#353a30'; c.strokeStyle = '#141711'; c.lineWidth = 1.3;
+  rr(c, -20 - rec, -3.7, 6.5, 7.4, 2.0); c.fill(); c.stroke();
+  c.fillStyle = '#686b55'; rr(c, -15 - rec, -2.9, 36, 5.8, 2.5); c.fill(); c.stroke();
+  c.fillStyle = 'rgba(255,255,255,0.14)'; c.fillRect(-13 - rec, -2.6, 32, 1.0);
+  c.fillStyle = '#3c4135';
+  for (const bx of [-10, -1, 8, 16]) c.fillRect(bx - rec, -2.9, 2.0, 5.8);
+  // целик и спусковая коробка
+  c.fillStyle = '#2b3028'; rr(c, -2 - rec, -6.6, 6.5, 3.4, 1.1); c.fill(); c.stroke();
+  rr(c, 1 - rec, 2.6, 9, 3.2, 1.1); c.fill();
+  // кумулятивная граната: утолщение и обтекаемый нос
+  c.fillStyle = '#4e5640'; c.strokeStyle = '#141711'; c.lineWidth = 1.4;
+  c.beginPath();
+  c.moveTo(20 - rec, -5.2); c.quadraticCurveTo(25 - rec, -6.5, 31 - rec, -4.4);
+  c.quadraticCurveTo(34 - rec, -2.4, 36 - rec, 0);
+  c.quadraticCurveTo(34 - rec, 2.4, 31 - rec, 4.4);
+  c.quadraticCurveTo(25 - rec, 6.5, 20 - rec, 5.2); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = 'rgba(255,255,255,0.12)'; c.beginPath(); c.ellipse(25 - rec, -2.2, 4.2, 1.4, -0.15, 0, TAU); c.fill();
+  c.fillStyle = '#c8aa4d'; c.fillRect(21.6 - rec, -5.3, 2.0, 10.6);
+  c.fillStyle = '#3a4032'; rr(c, 34 - rec, -1.2, 3.2, 2.4, 1.0); c.fill();
+  c.restore();
+  // плечо гранатомётчика поверх трубы
+  c.fillStyle = tunic; c.strokeStyle = '#171a15'; c.lineWidth = 1.2;
+  rr(c, -7.6, 1.0, 9.2, 4.2, 2.0); c.fill(); c.stroke();
+  c.restore();
+}
+
 function paintTank(c, type, turretRel, recoil, trackOff, mod, gunPitch) {
   const s = SHAPES[type], spec = TANKS[type];
-  if (spec && spec.infantry) { paintInfantry2D(c, type, turretRel, recoil, trackOff, mod, gunPitch); return; }
+  if (spec && spec.infantry) {
+    if (type === 'panzerfaust') paintPanzerfaust2D(c, type, turretRel, recoil, trackOff, mod, gunPitch);
+    else paintInfantry2D(c, type, turretRel, recoil, trackOff, mod, gunPitch);
+    return;
+  }
   if (spec && spec.aa) { paintAA2D(c, type, s, spec, turretRel); return; }
   const hl = s.len / 2, hw = s.wid / 2, tw = s.trackW;
   const H = s.len / 2 - 4, Wd = hullWidth(type);
@@ -3837,7 +3927,7 @@ const SHELL_GRAVITY = 26;
 function fire(t) {
   if (t.reload > 0 || !t.alive) return;
   if (t.mod && t.mod.gun > 0) return; // орудие повреждено — стрелять нельзя до ремонта
-  const spec = t.spec, s = SHAPES[t.type], inf = !!spec.infantry;
+  const spec = t.spec, s = SHAPES[t.type], inf = !!spec.infantry, rocket = !!spec.rocket;
   t.reload = spec.reload;
   t.recoil = 1;
   const spread = (Math.random() - 0.5) * 2 * spec.spread * (t.isPlayer || t.human ? 1 : 1.6);
@@ -3849,17 +3939,17 @@ function fire(t) {
   const mx = tx + Math.cos(a) * barrel;
   const my = ty + Math.sin(a) * barrel;
   const hSpeed = Math.max(40, spec.shellSpeed * cp);
-  const z0 = inf ? 14 + sp * s.gunLen * 0.22 : 46 + sp * s.gunLen * 0.22;
+  const z0 = rocket ? 18 + sp * s.gunLen * 0.22 : inf ? 14 + sp * s.gunLen * 0.22 : 46 + sp * s.gunLen * 0.22;
   G.shells.push({
     x: mx, y: my, z: z0, vx: Math.cos(a) * hSpeed, vy: Math.sin(a) * hSpeed, vz: sp * spec.shellSpeed,
     speed: hSpeed, life: spec.range / spec.shellSpeed * 1.35,
-    team: t.team, owner: t, damage: spec.damage, inf,
+    team: t.team, owner: t, damage: spec.damage, inf, rocket,
     color: t.team === 'enemy' ? '#ffab6b' : '#ffe08a', alive: true
   });
-  const size = inf ? 12 : 30 + s.gunLen * 0.16, vol = sfxVol(mx, my);
+  const size = rocket ? 18 : inf ? 12 : 30 + s.gunLen * 0.16, vol = sfxVol(mx, my);
   shotFx(mx, my, a, size, t.type, t.isPlayer ? Math.max(0.7, vol) : vol);
   netPush({ k: 'shot', x: Math.round(mx), y: Math.round(my), a: Math.round(a * 100) / 100, z: Math.round(size), ty: t.type });
-  if (t.isPlayer) { G.stats.shots++; G.shake = Math.max(G.shake, inf ? 1.2 : t.type === 'kv2' ? 12 : t.type === 'maus' ? 10 : (t.type === 'is3' || t.type === 'tiger2' || t.type === 'is2' || t.type === 'tiger1' || t.type === 'm26' || t.type === 'panther' || t.type === 'kv1' || t.type === 'leopard' || t.type === 'm6' || t.type === 't44' || t.type === 'firefly') ? 8 : t.type === 'sherman' ? 4.5 : 3.2); }
+  if (t.isPlayer) { G.stats.shots++; G.shake = Math.max(G.shake, rocket ? 4.2 : inf ? 1.2 : t.type === 'kv2' ? 12 : t.type === 'maus' ? 10 : (t.type === 'is3' || t.type === 'tiger2' || t.type === 'is2' || t.type === 'tiger1' || t.type === 'm26' || t.type === 'panther' || t.type === 'kv1' || t.type === 'leopard' || t.type === 'm6' || t.type === 't44' || t.type === 'firefly') ? 8 : t.type === 'sherman' ? 4.5 : 3.2); }
   else if (t.human === 'p2' && G.guestStats) G.guestStats.shots++;
 }
 
@@ -3920,8 +4010,10 @@ function hitTank(target, sh) {
   if (dot > 0.45) { mult = spec.frontArmor; zone = 'front'; }
   else if (dot < -0.45) { mult = spec.rearArmor; zone = 'rear'; }
   else { mult = spec.sideArmor; zone = 'side'; }
-  // Снаряды КВ-2 не рикошетят: тяжёлый 152-мм фугас сминает лобовую броню
-  const ricochet = owner.type !== 'kv2' && zone === 'front' && Math.random() < spec.ricochet;
+  // Кумулятивная граната «Панцерфауста» пробивает броню почти без потерь даже в лоб
+  if (owner.spec && owner.spec.heat) mult = Math.max(mult, 0.95);
+  // Снаряды КВ-2 и кумулятивные гранаты не рикошетят: тяжёлый заряд сминает или прожигает лобовую броню
+  const ricochet = owner.type !== 'kv2' && !(owner.spec && owner.spec.heat) && zone === 'front' && Math.random() < spec.ricochet;
   impactFx(sh.x, sh.y);
   netPush({ k: ricochet ? 'rick' : 'hit', x: Math.round(sh.x), y: Math.round(sh.y) });
   if (ricochet) {
@@ -4428,7 +4520,8 @@ function drawCrosshair() {
     ctx.fillStyle = gunOut ? '#ff9b7a' : '#ffe2a3'; ctx.fillText(tipTxt, 0, -46);
   }
   const gpDeg = Math.round((p.gunPitch || 0) * 57.2958);
-  const gpTxt = (p.spec.infantry ? 'Прицел ПТРД: ' : 'Ствол: ') + (gpDeg > 0 ? '+' : '') + gpDeg + '°';
+  const aimLabel = p.spec.rocket ? 'Прицел ПФ: ' : p.spec.infantry ? 'Прицел ПТРД: ' : 'Ствол: ';
+  const gpTxt = aimLabel + (gpDeg > 0 ? '+' : '') + gpDeg + '°';
   ctx.font = '700 12px "Segoe UI", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(gpTxt, 0, 46);
   ctx.fillStyle = '#d7e8bd'; ctx.fillText(gpTxt, 0, 46);
@@ -4574,12 +4667,18 @@ function render() {
   for (const sh of G.shells) {
     const len = Math.hypot(sh.vx, sh.vy) || 1;
     const ux = sh.vx / len, uy = sh.vy / len;
-    const k = sh.inf ? 0.42 : 1;
+    const k = sh.inf ? (sh.rocket ? 0.8 : 0.42) : 1;
+    const tail = sh.inf ? (sh.rocket ? 30 : 20) : 32;
     ctx.lineCap = 'round';
-    ctx.globalAlpha = 0.35; ctx.lineWidth = 7 * k; ctx.strokeStyle = sh.color;
-    ctx.beginPath(); ctx.moveTo(sh.x - ux * 26 * (sh.inf ? 0.6 : 1), sh.y - uy * 26 * (sh.inf ? 0.6 : 1)); ctx.lineTo(sh.x, sh.y); ctx.stroke();
+    ctx.globalAlpha = 0.38; ctx.lineWidth = 7 * k; ctx.strokeStyle = sh.color;
+    ctx.beginPath(); ctx.moveTo(sh.x - ux * tail, sh.y - uy * tail); ctx.lineTo(sh.x, sh.y); ctx.stroke();
     ctx.globalAlpha = 0.95; ctx.lineWidth = 3 * k;
-    ctx.beginPath(); ctx.moveTo(sh.x - ux * 34 * (sh.inf ? 0.6 : 1), sh.y - uy * 34 * (sh.inf ? 0.6 : 1)); ctx.lineTo(sh.x, sh.y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(sh.x - ux * tail * 1.2, sh.y - uy * tail * 1.2); ctx.lineTo(sh.x, sh.y); ctx.stroke();
+    if (sh.rocket) {
+      ctx.fillStyle = '#ffe7a8'; ctx.beginPath(); ctx.arc(sh.x, sh.y, 2.8, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(80,74,60,0.8)'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(sh.x, sh.y, 4.2, 0, TAU); ctx.stroke();
+    }
     ctx.globalAlpha = 1;
   }
   drawTracers2D(ctx);
@@ -4708,12 +4807,12 @@ function updateHud() {
   else if (mm.track > 0) rl = 'Гусеница слетела · ' + mm.track.toFixed(1) + ' с';
   else if (mm.engine > 0) rl = 'Двигатель подбит · ' + mm.engine.toFixed(1) + ' с';
   else if (mm.turret > 0) rl = 'Башня заклинена · ' + mm.turret.toFixed(1) + ' с';
-  else rl = view.spec.infantry ? 'Патрон дослан' : 'Заряжено';
+  else rl = view.spec.rocket ? 'Граната готова' : view.spec.infantry ? 'Патрон дослан' : 'Заряжено';
   if (rl !== hudCache.reload) {
     hudCache.reload = rl;
     const el = $('pc-reload');
     el.textContent = rl;
-    el.classList.toggle('waiting', rl !== 'Заряжено' && rl !== 'Патрон дослан' && !spectating);
+    el.classList.toggle('waiting', rl !== 'Заряжено' && rl !== 'Патрон дослан' && rl !== 'Граната готова' && !spectating);
   }
 }
 
@@ -4777,11 +4876,15 @@ function activateBattle() {
   stopQueue();
   $('netlost').classList.add('hidden');
   const hintEl = document.querySelector('.controls-hint');
-  const infPlayer = !!(TANKS[G.playerType] && TANKS[G.playerType].infantry);
+  const ptSpec = TANKS[G.playerType] || {};
+  const infPlayer = !!ptSpec.infantry;
+  const infHint = ptSpec.rocket
+    ? 'WASD — движение · мышь — наводка гранатомёта · ЛКМ — выстрел из «Панцерфауста» · V — вид 2D/3D · Shift — прицел · Esc — пауза'
+    : 'WASD — движение · мышь — наводка ружья · ЛКМ — выстрел из ПТРД · V — вид 2D/3D · Shift — прицел · Esc — пауза';
   if (hintEl) hintEl.textContent = G.bomber
     ? 'W/S — скорость · A/D — курс · ЛКМ или Пробел — сброс бомбы · V — вид 2D/3D · Esc — пауза'
     : infPlayer
-      ? 'WASD — движение · мышь — наводка ружья · ЛКМ — выстрел из ПТРД · V — вид 2D/3D · Shift — прицел · Esc — пауза'
+      ? infHint
       : 'WASD — движение · мышь — башня · колесо/R/F — ствол · ЛКМ — выстрел · V — вид 2D/3D · Shift — прицел · Esc — пауза';
   setState('battle');
   updateHud();
@@ -7210,7 +7313,85 @@ function buildInfantryReal(P, TP, pal, rec) {
   pushBeam3(P, P(LX + 0.8, 14.0 * LH, LZ - 3.8), P(LX - 1.8, 7.8, LZ - 0.6), 1.15, 1.15, uniformA, uniformA);
 }
 
+// 3D-модель немецкого расчёта с «Панцерфаустом»: два пехотинца в полевом сером и труба с кумулятивной гранатой на плече
+function buildPanzerfaustReal(P, TP, pal, rec) {
+  const dark = pal.dark, gun = pal.gun;
+  const skin = [212, 170, 132], boots = [34, 32, 27], belt = [44, 42, 34];
+  const uniformA = [106, 112, 98], uniformB = [86, 94, 80], uniformHi = [128, 134, 114], pants = [76, 82, 70];
+  const helmet = [74, 82, 70], helmetDark = [54, 62, 52];
+  const tube = [108, 106, 80], tubeDark = [70, 72, 56];
+  const warhead = [80, 88, 66], warheadDark = [58, 64, 48], band = [198, 170, 74];
+  const soldier = (px, pz, h, tunic, tunicLight, stance) => {
+    const SP = (x, y, z) => P(px + x, y, pz + z);
+    // ноги в шаге и сапоги
+    pushLocalBox(SP, -4.4 - stance, 2.6 - stance, 0, 9.2 * h, -3.9, -0.8, pants, pants);
+    pushLocalBox(SP, -2.2 + stance, 4.4 + stance, 0, 9.2 * h, 0.8, 3.9, pants, pants);
+    pushLocalBox(SP, -6.2 - stance, 2.8 - stance, 0, 3.0 * h, -4.0, -0.7, boots, boots);
+    pushLocalBox(SP, -4.0 + stance, 4.8 + stance, 0, 3.0 * h, 0.7, 4.0, boots, boots);
+    // округлый корпус в полевом сером: талия, грудь, плечи и ремень
+    pushPrism3(SP, 9.2 * h, 17.2 * h, 4.1, 4.5, 8, tunic, tunicLight);
+    pushPrism3(SP, 16.4 * h, 20.0 * h, 4.5, 5.1, 8, tunicLight, tunicLight);
+    pushPrism3(SP, 10.6 * h, 12.4 * h, 4.35, 4.78, 8, belt, belt);
+    pushLocalBox(SP, -4.2, -2.2, 11.2 * h, 15.2 * h, 4.3, 5.3, [82, 76, 56], [82, 76, 56]);
+    // шея, голова и характерная каска с расширением к затылку
+    pushLocalBox(SP, -1.8, 2.0, 19.8 * h, 21.0 * h, -2.0, 2.0, skin, skin);
+    pushPrism3(SP, 20.6 * h, 24.2 * h, 2.75, 2.75, 8, skin, skin);
+    pushPrism3(SP, 23.3 * h, 25.1 * h, 3.85, 3.85, 10, helmetDark, helmet);
+    pushPrism3(SP, 25.1 * h, 26.4 * h, 2.95, 2.95, 10, helmet, helmet);
+    pushLocalBox(SP, -4.7 * h, -3.2 * h, 23.2 * h, 25.2 * h, -3.4, 3.4, helmetDark, helmet);
+    pushLocalBox(SP, 2.4 * h, 2.95 * h, 23.3 * h, 23.8 * h, -2.4, 2.4, [34, 36, 30], [34, 36, 30]);
+  };
+  const GX = -5.0, GZ = 6.0, GH = 0.92, LX = -14.2, LZ = -6.8, LH = 0.82;
+  soldier(GX, GZ, GH, uniformA, uniformHi, 0.7);
+  soldier(LX, LZ, LH, uniformB, uniformA, -0.5);
+  // ящик с запасными гранатами у заряжающего
+  pushPrism3((x, y, z) => P(x - 18.2, y, z - 7.2), 0, 6.4, 3.4, 4.1, 6, [90, 78, 52], [124, 108, 70]);
+  pushLocalBox(P, -21.4, -15.0, 6.4, 7.3, -11.2, -3.2, dark, dark);
+  for (const dz of [-9.6, -6.0]) {
+    pushBarrelX(P, -20.8, -16.4, 9.4, dz, 2.1, warheadDark, 8);
+    pushBarrelX(P, -16.4, -14.8, 9.4, dz, 2.35, band, 8);
+  }
+  // труба «Панцерфауста» на плече наводчика (сдвинута к его правому плечу) в системе прицеливания TP
+  const TPG = (x, y, z) => TP(x, y, z + 2.4);
+  const GP = gunElevTp(TPG, -2, 16.8);
+  // раструб выхлопа и основная труба
+  pushBarrelX(GP, -18 - rec, -12 - rec, 16.8, 0, 3.2, tubeDark, 10);
+  pushBarrelX(GP, -12 - rec, 22 - rec, 16.8, 0, 2.55, tube, 12);
+  pushBarrelX(GP, -18.6 - rec, -17.6 - rec, 16.8, 0, 2.8, [32, 34, 28], 10);
+  // тёмные обручи трубы
+  for (const bx of [-8, 0, 8, 16]) pushBarrelX(GP, bx - 1.0 - rec, bx + 1.0 - rec, 16.8, 0, 2.75, tubeDark, 12);
+  // спусковая коробка, прицельная планка и мушка
+  pushLocalBox(GP, -3 - rec, 4 - rec, 13.0, 15.0, -1.1, 1.1, dark, dark);
+  pushLocalBox(GP, 1 - rec, 10 - rec, 19.0, 20.3, -0.9, 0.9, dark, dark);
+  pushLocalBox(GP, 9 - rec, 10.5 - rec, 18.9, 22.2, -0.6, 0.6, tubeDark, tubeDark);
+  // кумулятивная граната: обтекаемый корпус из колец
+  const ringX = (x, ry, rz, n) => {
+    const a = [];
+    for (let i = 0; i < (n || 12); i++) {
+      const t = (i / (n || 12)) * TAU;
+      a.push(GP(x - rec, 16.8 + Math.cos(t) * ry, Math.sin(t) * rz));
+    }
+    return a;
+  };
+  pushLoft3([
+    ringX(22, 3.9, 3.9, 12),
+    ringX(24, 5.3, 5.3, 12),
+    ringX(27.5, 4.7, 4.7, 12),
+    ringX(31, 2.9, 2.9, 12),
+    ringX(34.5, 0.9, 0.9, 12)
+  ], warhead, warheadDark);
+  // жёлтая маркировочная полоса и тёмный колпачок взрывателя
+  pushBarrelX(GP, 23.2 - rec, 24.7 - rec, 16.8, 0, 4.9, band, 12);
+  pushLocalBox(GP, 34.3 - rec, 36.0 - rec, 15.8, 17.8, -1.0, 1.0, [36, 38, 30], [36, 38, 30]);
+  // руки гранатомётчика к трубе и заряжающего к ящику
+  pushBeam3(P, P(GX + 0.5, 17.6 * GH, GZ - 4.4), GP(6 - rec, 15.8, -1.4), 1.25, 1.25, uniformA, uniformA);
+  pushBeam3(P, P(GX + 0.6, 16.8 * GH, GZ - 3.2), GP(-1 - rec, 15.4, -1.8), 1.25, 1.25, uniformHi, uniformHi);
+  pushBeam3(P, P(LX + 0.8, 14.5 * LH, LZ + 3.5), P(LX + 3.2, 8.2, LZ + 0.4), 1.15, 1.15, uniformB, uniformB);
+  pushBeam3(P, P(LX + 0.8, 13.9 * LH, LZ - 3.8), P(LX - 1.8, 7.8, LZ - 0.6), 1.15, 1.15, uniformA, uniformA);
+}
+
 function buildRealTank(type, P, TP, pal, rec) {
+  if (type === 'panzerfaust') { buildPanzerfaustReal(P, TP, pal, rec); return; }
   if (TANKS[type] && TANKS[type].infantry) { buildInfantryReal(P, TP, pal, rec); return; }
   if (type === 'ms1') { buildMS1Real(P, TP, pal, rec); return; }
   if (type === 't34') { buildT34Real(P, TP, pal, rec); return; }
@@ -9469,16 +9650,24 @@ function render3D() {
     const a = proj3(cam, sh.x, sz, sh.y);
     if (!a) continue;
     const sp = Math.hypot(sh.vx, sh.vy) || 1;
-    const tailLen = sh.inf ? 22 : 36;
+    const tailLen = sh.rocket ? 42 : sh.inf ? 22 : 36;
     const b = proj3(cam, sh.x - sh.vx / sp * tailLen, sz - (sh.vz || 0) * 0.02, sh.y - sh.vy / sp * tailLen);
-    const k = sh.inf ? 0.42 : 1;
+    const k = sh.inf ? (sh.rocket ? 0.8 : 0.42) : 1;
     ctx.strokeStyle = sh.color;
-    ctx.globalAlpha = 0.42; ctx.lineWidth = Math.max(2.2, (sh.inf ? 5 : 9) * a.k);
+    ctx.globalAlpha = 0.42; ctx.lineWidth = Math.max(2.2, (sh.inf ? (sh.rocket ? 8 : 5) : 9) * a.k);
     if (b) { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
     ctx.globalAlpha = 0.95; ctx.lineWidth = Math.max(1.1, 2.6 * a.k * k); ctx.strokeStyle = '#fff6d8';
     ctx.beginPath(); ctx.moveTo(a.x, a.y);
     if (b) ctx.lineTo(b.x, b.y); else ctx.lineTo(a.x, a.y - 2);
     ctx.stroke();
+    if (sh.rocket) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.55; ctx.fillStyle = '#ffb65a';
+      ctx.beginPath(); ctx.arc(a.x, a.y, Math.max(2, 10 * a.k), 0, TAU); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1; ctx.fillStyle = '#3a382f'; ctx.strokeStyle = '#171812'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(a.x, a.y, Math.max(1.8, 5 * a.k), 0, TAU); ctx.fill(); ctx.stroke();
+    }
     ctx.globalAlpha = 1;
   }
   if (G.tracers) for (const tr of G.tracers) {
