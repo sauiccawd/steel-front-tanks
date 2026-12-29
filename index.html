@@ -1362,12 +1362,12 @@ function renderMenuMusic(sampleRate) {
 
 /* ================= Звук (синтез через Web Audio) ================= */
 const audio = {
-  ctx: null, enabled: true, noiseBuf: null,
+  ctx: null, enabled: true, noiseBuf: null, paused: false,
   musicEnabled: true, musicWanted: false, musicBuf: null, musicSrc: null, musicGain: null, musicLoading: false, musicToken: 0,
   init() {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
-      if (this.musicWanted) this.ensureMenuMusic();
+      if (this.ctx.state === 'suspended' && !this.paused) this.ctx.resume().catch(() => {});
+      if (this.musicWanted && !this.paused) this.ensureMenuMusic();
       return;
     }
     try {
@@ -1382,8 +1382,9 @@ const audio = {
     } catch (e) { this.ctx = null; }
     if (this.musicWanted) this.ensureMenuMusic();
   },
-  pause() { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); },
+  pause() { this.paused = true; if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); },
   resume() {
+    this.paused = false;
     if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
     if (this.musicWanted) this.ensureMenuMusic();
   },
@@ -1476,12 +1477,134 @@ const audio = {
   hit(vol) { this.noise(0.14, 2600, 0.3 * vol, 2); this.tone(720, 260, 0.12, 0.18 * vol, 'triangle'); },
   ricochet(vol) { this.tone(1500, 500, 0.22, 0.22 * vol, 'triangle'); this.noise(0.08, 4200, 0.16 * vol, 3); },
   explode(vol) { this.noise(1.1, 420, 0.85 * vol, 0.6); this.tone(95, 26, 0.7, 0.7 * vol, 'sine'); },
-  collapse(vol) { this.noise(0.9, 520, 0.7 * vol, 0.6); this.tone(72, 30, 0.55, 0.45 * vol, 'sine'); }
+  collapse(vol) { this.noise(0.9, 520, 0.7 * vol, 0.6); this.tone(72, 30, 0.55, 0.45 * vol, 'sine'); },
+
+  // Постоянный рокот двигателя самолёта: несколько расстроенных пил и полосовой шум.
+  // speed01 — тяга 0..1, vol 0..1; параметры плавно идут к цели по времени, без щелчков.
+  engineStart(o) {
+    if (!this.ok()) return false;
+    if (this.eng) { this.engineSet(o); return true; }
+    try {
+      const c = this.ctx, t = c.currentTime;
+      const eng = Object.assign({}, o);
+      eng.lpC0 = o.lpC0 == null ? 360 : o.lpC0;
+      eng.lpC1 = o.lpC1 == null ? 760 : o.lpC1;
+      const out = c.createGain(); out.gain.setValueAtTime(0.0001, t);
+      out.connect(c.destination);
+      // низкая основа гула: две слегка расстроенные «пилы» + синус для тела звука
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(320, t); lp.Q.value = 0.6;
+      const lowGain = c.createGain(); lowGain.gain.setValueAtTime(0.34, t);
+      lp.connect(lowGain); lowGain.connect(out);
+      const osc = [];
+      const mk = (type, det, gain) => {
+        const x = c.createOscillator(); x.type = type; x.frequency.setValueAtTime(eng.freq, t); x.detune.value = det;
+        const g = c.createGain(); g.gain.setValueAtTime(gain, t);
+        x.connect(g); g.connect(lp); x.start(t);
+        osc.push(x);
+        return x;
+      };
+      eng.o1 = mk('sawtooth', 0, 0.5); eng.o2 = mk('sawtooth', 14, 0.42); eng.o3 = mk('sawtooth', -9, 0.35); eng.o4 = mk('sine', 0, 0.55);
+      // несущая волна: «хлопки» от частоты вращения — амплитудная модуляция синусом
+      eng.lfo = c.createOscillator(); eng.lfo.type = 'sine'; eng.lfo.frequency.setValueAtTime(eng.freq * 0.5, t);
+      const lfoGain = c.createGain(); lfoGain.gain.setValueAtTime(0.12, t);
+      eng.lfo.connect(lfoGain); lfoGain.connect(lowGain.gain); eng.lfo.start(t);
+      // свистящий обертон турбины/винтов и шум воздуха
+      const air = c.createBufferSource(); air.buffer = this.noiseBuf; air.loop = true;
+      const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(eng.freq * 1.6, t); bp.Q.value = 0.9;
+      eng.airGain = c.createGain(); eng.airGain.gain.setValueAtTime(0.16, t);
+      air.connect(bp); bp.connect(eng.airGain); eng.airGain.connect(out);
+      // ветер/рассекаемый воздух — отдельный низкочастотный шум
+      const wind = c.createBufferSource(); wind.buffer = this.noiseBuf; wind.loop = true;
+      const wf = c.createBiquadFilter(); wf.type = 'lowpass'; wf.frequency.setValueAtTime(580, t); wf.Q.value = 0.4;
+      eng.windGain = c.createGain(); eng.windGain.gain.setValueAtTime(0.2, t);
+      wind.connect(wf); wf.connect(eng.windGain); eng.windGain.connect(out);
+      eng.bp = bp; eng.lp = lp; eng.wf = wf; eng.out = out; eng.air = air; eng.wind = wind;
+      air.start(t); wind.start(t);
+      this.eng = eng;
+      this.engineSet(o, 0.001);
+      return true;
+    } catch (e) { this.eng = null; return false; }
+  },
+  engineSet(o, ramp) {
+    const e = this.eng;
+    if (!e || !this.ok()) return;
+    const r = ramp == null ? 0.18 : ramp;
+    const t = this.ctx.currentTime;
+    const sp = clamp(o.speed01 == null ? 0.35 : o.speed01, 0, 1);
+    const fr = Math.max(30, o.freq * (0.72 + 0.55 * sp));
+    // частота плавно скользит к целевой, без скачков на каждом кадре
+    const set = (p, v, rr) => { try { p.setTargetAtTime(v, t, rr == null ? r : rr); } catch (err) {} };
+    e.freq = fr;
+    set(e.o1.frequency, fr, r); set(e.o2.frequency, fr * 0.994, r); set(e.o3.frequency, fr * 1.006, r); set(e.o4.frequency, fr * 2, r);
+    set(e.lfo.frequency, fr * 0.5, r);
+    set(e.lp.frequency, e.lpC0 + e.lpC1 * sp, r * 1.5);
+    set(e.bp.frequency, fr * 1.6, r * 1.5);
+    set(e.wf.frequency, 420 + 720 * sp, r * 1.5);
+    set(e.airGain.gain, 0.10 + 0.16 * sp, r);
+    set(e.windGain.gain, 0.14 + 0.26 * sp, r);
+    const vol = clamp(o.vol == null ? 1 : o.vol, 0, 1);
+    set(e.out.gain, Math.max(0.0001, (o.gain == null ? 0.34 : o.gain) * vol), r);
+  },
+  engineStop(ramp) {
+    const e = this.eng;
+    if (!e) return;
+    this.eng = null;
+    try {
+      const c = this.ctx, t = c.currentTime, r = ramp == null ? 0.25 : ramp;
+      e.out.gain.cancelScheduledValues(t);
+      e.out.gain.setTargetAtTime(0.0001, t, r);
+      const kill = (n) => { try { n.stop(t + 1.2); } catch (err) {} };
+      [e.o1, e.o2, e.o3, e.o4, e.lfo].forEach(kill); kill(e.air); kill(e.wind);
+    } catch (err) {}
+  },
+  // Короткий «выдох» при резком манёвре или сбросе тяги
+  engineBurst(vol) {
+    if (!this.ok() || vol <= 0.01) return;
+    this.noise(0.35, 900, 0.18 * vol, 0.6);
+    this.tone(260, 150, 0.3, 0.12 * vol, 'sawtooth');
+  }
 };
 function sfxVol(x, y) {
   if (!G) return 0;
   const d = Math.hypot(x - G.cam.x, y - G.cam.y);
   return clamp(1 - d / 2000, 0, 1);
+}
+
+// Звук авиационного двигателя: у двухмоторных ниже и мягче, у радиальных — звонче.
+function aircraftEngineConfig(kind) {
+  const id = kind || 'air_he111';
+  if (id === 'air_pe2' || id === 'air_tu2' || id === 'air_he111' || id === 'air_b25') {
+    return { freq: 62, lpC0: 300, lpC1: 760, gain: 0.30 };
+  }
+  if (id === 'air_fw190' || id === 'air_sbd' || id === 'air_p47') {
+    return { freq: 86, lpC0: 420, lpC1: 980, gain: 0.28 };
+  }
+  return { freq: 72, lpC0: 360, lpC1: 860, gain: 0.27 };
+}
+
+// Вызывается каждый кадр боя: гул двигателя игрока и ближайшего самолёта-цели (в режиме ЗСУ).
+function updateAircraftEngine() {
+  if (!G) { if (audio.eng) audio.engineStop(); return; }
+  let plane = null, kind = 'air_he111', vol = 1;
+  if (G.bomber) {
+    plane = G.bomber; kind = G.bomber.type || 'air_he111'; vol = 1;
+  } else if (G.planes && G.planes.length) {
+    let bestD = 1e9;
+    for (const p of G.planes) {
+      if (!p.alive) continue;
+      const d = Math.hypot(p.x - G.cam.x, p.y - G.cam.y);
+      if (d < bestD) { bestD = d; plane = p; }
+    }
+    if (plane) { kind = plane.type || 'air_he111'; vol = clamp(1 - bestD / 2300, 0.05, 0.5); }
+  }
+  const active = !!(plane && G.state === 'battle' && plane.alive !== false);
+  if (!active || !audio.ctx) { if (audio.eng) audio.engineStop(); return; }
+  const baseSp = (plane.spec && plane.spec.speed) || (kind === 'air_he111' ? 300 : 345);
+  const sp = clamp((plane.speed || baseSp) / baseSp, 0, 1.6);
+  const thrust = clamp((sp - 0.64) / 0.74, 0, 1);
+  const opts = Object.assign({}, aircraftEngineConfig(kind), { kind, speed01: thrust, vol });
+  if (!audio.eng || audio.eng.kind !== kind) audio.engineStart(opts);
+  else audio.engineSet(opts);
 }
 
 /* ================= Создание боя и карта ================= */
@@ -1657,6 +1780,7 @@ function startBomberBattle() {
   const aircraftId = effectiveSelectedAircraft();
   closeChoice();
   audio.init();
+  audio.engineStop();
   netClose(true);
   G = createBattle(tankId);
   G.aircraftType = aircraftId;
@@ -3841,6 +3965,7 @@ function update(dt) {
   }
   if (G.bomber) updateBomber(dt);
   updatePlanes(dt);
+  updateAircraftEngine();
   updateAA(dt);
   updateAAMissiles(dt);
   if (G.tracers) {
@@ -4416,6 +4541,7 @@ function setState(s) {
   document.body.classList.toggle('playing', s === 'battle');
   const hv = $('hit-vignette');
   if (hv && s !== 'battle') hv.style.opacity = '0';
+  if (s === 'menu' || s === 'result') audio.engineStop();
   audio.setMenuMusic(s === 'menu');
   if (s !== 'paused') YaPlatform.autoResume = false;
   YaPlatform.syncGameplay();
@@ -4462,6 +4588,7 @@ function startBattle(tankId) {
   if (!progress.unlocked[tankId]) { syncMenuSelection(); return; } // закрытый танк нельзя взять в бой
   selectedTank = tankId;
   audio.init();
+  audio.engineStop();
   netClose(true);
   G = createBattle(tankId);
   G.bg = buildBackground(G.seed);
@@ -9649,7 +9776,10 @@ window.__steelFront = {
       return {
         ctx: !!audio.ctx, ctxState: audio.ctx ? audio.ctx.state : 'none',
         musicEnabled: audio.musicEnabled, menuMusic: audio.musicWanted,
-        playing: !!audio.musicSrc, buffer: !!audio.musicBuf, loading: audio.musicLoading
+        playing: !!audio.musicSrc, buffer: !!audio.musicBuf, loading: audio.musicLoading,
+        engine: !!audio.eng, engineKind: audio.eng ? audio.eng.kind : null,
+        engineGain: audio.eng && audio.eng.out ? +audio.eng.out.gain.value.toFixed(3) : 0,
+        engineFreq: audio.eng ? +(audio.eng.freq || 0).toFixed(1) : 0
       };
     },
     unlock: () => audio.init()
