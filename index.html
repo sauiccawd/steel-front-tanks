@@ -192,7 +192,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:2px 6px;border
 @keyframes qPulse{from{opacity:.25}to{opacity:1}}
 .queue-note{font-size:12px;color:var(--muted);line-height:1.45;margin-top:12px}
 /* ---------- Улучшенная графика интерфейса ---------- */
-#game{filter:saturate(1.1) contrast(1.035)}
+#game{filter:saturate(1.16) contrast(1.06) brightness(1.02)}
 .menu-inner{position:relative}
 h1{text-shadow:0 3px 0 #000, 0 0 28px rgba(255,206,110,.24), 0 0 70px rgba(232,176,74,.12)}
 .tank-card{box-shadow:0 10px 26px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.05)}
@@ -233,6 +233,13 @@ h1{text-shadow:0 3px 0 #000, 0 0 28px rgba(255,206,110,.24), 0 0 70px rgba(232,1
 #hit-vignette{background:radial-gradient(ellipse at center, transparent 30%, rgba(225,32,20,.68) 100%);mix-blend-mode:screen}
 .dialog{box-shadow:0 26px 70px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.07);border-radius:2px}
 .choice-btn,.queue-slot{border-radius:8px}
+#menu::before{content:'';position:fixed;inset:-12%;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 18% 12%,rgba(255,202,112,.16),transparent 42%),radial-gradient(ellipse at 86% 78%,rgba(73,132,132,.12),transparent 46%);mix-blend-mode:screen;animation:menuGlow 16s ease-in-out infinite alternate}
+#menu .menu-inner{z-index:1}
+@keyframes menuGlow{from{transform:translate3d(-1.5%,-1%,0) scale(1);opacity:.7}to{transform:translate3d(1.5%,1.5%,0) scale(1.06);opacity:1}}
+.tank-card::before{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(128deg,rgba(255,255,255,.08),transparent 26%,transparent 72%,rgba(232,176,74,.07));opacity:.6;transition:opacity .18s}
+.tank-card:hover::before{opacity:1}
+.tank-card>*{position:relative;z-index:1}
+#feed .feed-item{backdrop-filter:blur(6px)}
 @media (max-width:520px){
   .choice-btns{grid-template-columns:1fr}
 }
@@ -674,6 +681,76 @@ const AIRNODE = {};
 for (const key of Object.keys(AIRCRAFT_RESEARCH)) {
   for (const node of AIRCRAFT_RESEARCH[key]) { node.nation = key; AIRNODE[node.id] = node; }
 }
+// Индивидуальные облики самолётов: размах, стреловидность, число моторов, хвост, камуфляж
+const AIRCRAFT_MODELS = {
+  air_pe2: {
+    span: 62, wingFront: 21, wingBack: -18, wingTipFront: 7, wingTipBack: -27, wingY: 2, wingT: 2.8,
+    nose: 60, tail: -54, bodyW: 7.5, bodyTop: 6, bodyBottom: -5,
+    engines: [-17, 17], engineX0: -8, engineX1: 25, engineW: 4.6, engineY: -3,
+    twinTail: false, tailSpan: 26, tailX0: -56, tailX1: -43, finH: 16, finX0: -60, finX1: -50,
+    cockpitX0: 21, cockpitX1: 39, cockpitW: 4.6, cockpitH: 5.5, glazed: true,
+    colors: { main: [96, 114, 74], light: [130, 146, 98], dark: [52, 64, 42], accent: [196, 58, 46], glass: [38, 62, 84] }
+  },
+  air_il2: {
+    span: 64, wingFront: 18, wingBack: -16, wingTipFront: 13, wingTipBack: -19, wingY: 1, wingT: 3.8, gull: [0, -0.5, 0.8],
+    nose: 56, tail: -50, bodyW: 9.2, bodyTop: 8, bodyBottom: -5.5,
+    engines: [], noseStyle: 'inline', twinTail: false, tailSpan: 24, tailX0: -52, tailX1: -40, finH: 17, finX0: -55, finX1: -44,
+    cockpitX0: 16, cockpitX1: 34, cockpitW: 4.4, cockpitH: 6, glazed: false,
+    colors: { main: [72, 94, 58], light: [112, 134, 84], dark: [44, 60, 36], accent: [208, 60, 45], glass: [36, 58, 76] }
+  },
+  air_tu2: {
+    span: 74, wingFront: 22, wingBack: -20, wingTipFront: 8, wingTipBack: -30, wingY: 2, wingT: 3.2,
+    nose: 64, tail: -58, bodyW: 8.6, bodyTop: 7.5, bodyBottom: -5.5,
+    engines: [-23, 23], engineX0: -9, engineX1: 25, engineW: 5.2, engineY: -3,
+    twinTail: false, tailSpan: 30, tailX0: -60, tailX1: -46, finH: 20, finX0: -63, finX1: -52,
+    cockpitX0: 22, cockpitX1: 41, cockpitW: 4.8, cockpitH: 6, glazed: true,
+    colors: { main: [84, 104, 70], light: [126, 142, 100], dark: [48, 62, 44], accent: [200, 55, 45], glass: [40, 66, 88] }
+  },
+  air_ju87: {
+    span: 54, wingFront: 15, wingBack: -12, wingTipFront: 10, wingTipBack: -18, wingY: 1, wingT: 3.2, gull: [0, -2.5, 2.5],
+    nose: 54, tail: -48, bodyW: 7.8, bodyTop: 6.5, bodyBottom: -4.8,
+    engines: [], noseStyle: 'inline', noseAccent: true, twinTail: false, tailSpan: 22, tailX0: -50, tailX1: -39, finH: 18, finX0: -54, finX1: -43,
+    cockpitX0: 14, cockpitX1: 34, cockpitW: 4.5, cockpitH: 6.5, glazed: true,
+    colors: { main: [95, 100, 96], light: [133, 136, 128], dark: [55, 60, 58], accent: [222, 176, 44], glass: [42, 62, 78] }
+  },
+  air_he111: {
+    span: 78, wingFront: 21, wingBack: -16, wingTipFront: 10, wingTipBack: -23, wingY: 2, wingT: 3,
+    nose: 64, tail: -58, bodyW: 8.2, bodyTop: 7, bodyBottom: -5.2,
+    engines: [-23, 23], engineX0: -4, engineX1: 23, engineW: 4.8, engineY: -2.5,
+    twinTail: false, tailSpan: 30, tailX0: -60, tailX1: -46, finH: 20, finX0: -64, finX1: -52,
+    cockpitX0: 20, cockpitX1: 40, cockpitW: 4.5, cockpitH: 5.5, glazed: true,
+    colors: { main: [93, 102, 90], light: [132, 140, 125], dark: [52, 60, 55], accent: [204, 190, 160], glass: [42, 68, 86] }
+  },
+  air_fw190: {
+    span: 48, wingFront: 17, wingBack: -13, wingTipFront: 11, wingTipBack: -17, wingY: 1, wingT: 2.4,
+    nose: 52, tail: -46, bodyW: 7, bodyTop: 6, bodyBottom: -4.4,
+    engines: [], noseStyle: 'radial', noseAccent: true, twinTail: false, tailSpan: 20, tailX0: -48, tailX1: -38, finH: 16, finX0: -52, finX1: -42,
+    cockpitX0: 15, cockpitX1: 31, cockpitW: 4.2, cockpitH: 5.2, glazed: false,
+    colors: { main: [92, 98, 94], light: [136, 142, 136], dark: [48, 54, 52], accent: [225, 176, 50], glass: [36, 58, 78] }
+  },
+  air_sbd: {
+    span: 54, wingFront: 17, wingBack: -14, wingTipFront: 12, wingTipBack: -20, wingY: 2, wingT: 2.8,
+    nose: 56, tail: -50, bodyW: 7.4, bodyTop: 6.2, bodyBottom: -4.6,
+    engines: [], noseStyle: 'radial', twinTail: false, tailSpan: 22, tailX0: -52, tailX1: -40, finH: 18, finX0: -56, finX1: -44,
+    cockpitX0: 18, cockpitX1: 36, cockpitW: 4.4, cockpitH: 5.4, glazed: true, diveFlaps: true,
+    colors: { main: [72, 96, 110], light: [118, 142, 154], dark: [42, 58, 70], accent: [215, 215, 210], glass: [40, 64, 82] }
+  },
+  air_b25: {
+    span: 78, wingFront: 22, wingBack: -18, wingTipFront: 10, wingTipBack: -26, wingY: 2, wingT: 3.2,
+    nose: 62, tail: -58, bodyW: 8.4, bodyTop: 7.2, bodyBottom: -5.4,
+    engines: [-24, 24], engineX0: -8, engineX1: 25, engineW: 5.2, engineY: -3,
+    twinTail: true, tailSpan: 30, tailX0: -60, tailX1: -46, finH: 18, finX0: -64, finX1: -52,
+    cockpitX0: 22, cockpitX1: 42, cockpitW: 4.8, cockpitH: 5.8, glazed: false,
+    colors: { main: [112, 118, 98], light: [155, 160, 138], dark: [62, 68, 55], accent: [220, 200, 150], glass: [38, 62, 82] }
+  },
+  air_p47: {
+    span: 58, wingFront: 20, wingBack: -15, wingTipFront: 12, wingTipBack: -19, wingY: 2, wingT: 3,
+    nose: 60, tail: -50, bodyW: 8.2, bodyTop: 7.4, bodyBottom: -5,
+    engines: [], noseStyle: 'radial', twinTail: false, tailSpan: 24, tailX0: -54, tailX1: -42, finH: 20, finX0: -58, finX1: -46,
+    cockpitX0: 20, cockpitX1: 38, cockpitW: 4.5, cockpitH: 6, glazed: true, stripes: true,
+    colors: { main: [98, 114, 96], light: [142, 156, 136], dark: [52, 62, 52], accent: [232, 227, 212], glass: [38, 64, 84] }
+  }
+};
 const TANKS = {
   is3: {
     name: 'ИС-3', nation: 'СССР', cls: 'Тяжёлый танк',
@@ -1904,26 +1981,34 @@ function buildBackground(seed) {
   const c = document.createElement('canvas'); c.width = WORLD; c.height = WORLD;
   const x = c.getContext('2d');
   const rng = mulberry32((seed ^ 0x51ed270b) >>> 0);
-  x.fillStyle = '#57613e'; x.fillRect(0, 0, WORLD, WORLD);
+  x.fillStyle = '#58633f'; x.fillRect(0, 0, WORLD, WORLD);
   // Тёплый солнечный свет и прохладные тени — основа выразительного ландшафта
   const sun2dBg = x.createLinearGradient(0, 0, WORLD, WORLD);
-  sun2dBg.addColorStop(0, 'rgba(255,222,154,0.20)'); sun2dBg.addColorStop(0.42, 'rgba(255,222,154,0)'); sun2dBg.addColorStop(1, 'rgba(18,32,30,0.24)');
+  sun2dBg.addColorStop(0, 'rgba(255,224,158,0.26)'); sun2dBg.addColorStop(0.44, 'rgba(255,224,158,0)'); sun2dBg.addColorStop(1, 'rgba(14,28,32,0.32)');
   x.fillStyle = sun2dBg; x.fillRect(0, 0, WORLD, WORLD);
+  // Крупные пятна рельефа: светлые солнечные склоны и прохладные низины с мягкими краями
   x.save(); x.globalCompositeOperation = 'soft-light';
-  for (let i = 0; i < 18; i++) {
-    const px = rng() * WORLD, py = rng() * WORLD, rx = 90 + rng() * 300, ry = 50 + rng() * 180;
-    const bright = rng() < 0.5;
+  for (let i = 0; i < 26; i++) {
+    const px = rng() * WORLD, py = rng() * WORLD, rx = 120 + rng() * 420, ry = 60 + rng() * 220;
+    const bright = rng() < 0.48;
     const gr = x.createRadialGradient(px, py, 5, px, py, rx);
-    gr.addColorStop(0, bright ? 'rgba(255,226,150,0.34)' : 'rgba(30,52,30,0.36)');
-    gr.addColorStop(1, bright ? 'rgba(255,226,150,0)' : 'rgba(30,52,30,0)');
+    gr.addColorStop(0, bright ? 'rgba(255,228,158,0.42)' : 'rgba(24,48,34,0.44)');
+    gr.addColorStop(1, bright ? 'rgba(255,228,158,0)' : 'rgba(24,48,34,0)');
     x.save(); x.translate(px, py); x.scale(1, ry / rx); x.translate(-px, -py);
     x.fillStyle = gr; x.beginPath(); x.arc(px, py, rx, 0, TAU); x.fill(); x.restore();
   }
   x.restore();
-  for (let i = 0; i < 240; i++) {
-    x.fillStyle = rng() < 0.5 ? 'rgba(64,78,46,0.20)' : 'rgba(112,120,82,0.15)';
-    const r = 70 + rng() * 240;
+  for (let i = 0; i < 280; i++) {
+    x.fillStyle = rng() < 0.5 ? 'rgba(60,76,44,0.22)' : 'rgba(118,128,86,0.16)';
+    const r = 70 + rng() * 260;
     x.beginPath(); x.ellipse(rng() * WORLD, rng() * WORLD, r, r * (0.45 + rng() * 0.6), rng() * Math.PI, 0, TAU); x.fill();
+  }
+  // Мелкая фактура почвы: короткие штрихи и поры, чтобы поле не выглядело однородным
+  for (let i = 0; i < 24000; i++) {
+    const px = rng() * WORLD, py = rng() * WORLD, len = 2 + rng() * 6, ang = rng() * Math.PI;
+    x.strokeStyle = rng() < 0.5 ? 'rgba(34,46,24,0.20)' : 'rgba(146,156,104,0.15)';
+    x.lineWidth = 0.8 + rng() * 0.8;
+    x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(ang) * len, py + Math.sin(ang) * len * 0.5); x.stroke();
   }
   road(x, [[0, WORLD * 0.5], [WORLD * 0.3, WORLD * 0.5 + 40], [WORLD * 0.66, WORLD * 0.5 - 30], [WORLD, WORLD * 0.5]], 124);
   road(x, [[WORLD * 0.34, 0], [WORLD * 0.34 + 30, WORLD * 0.35], [WORLD * 0.34 - 25, WORLD * 0.7], [WORLD * 0.34, WORLD]], 104);
@@ -2274,8 +2359,31 @@ function paintTank(c, type, turretRel, recoil, trackOff, mod, gunPitch) {
     c.strokeRect(H - 16, -Wd + 3, 10, Wd * 2 - 6);
     c.fillStyle = '#2b2c26'; c.fillRect(-6, Wd - 3, 26, 1.6);
     c.fillStyle = '#f1d27a'; c.beginPath(); c.arc(H - 12, -Wd + 6, 2.2, 0, TAU); c.arc(H - 12, Wd - 6, 2.2, 0, TAU); c.fill();
-  } else if (type === 'kv2' || type === 'kv1' || type === 'maus') {
-    // КВ-2, КВ-1 и Маус: клёпаная рамка бортов, люк механика-водителя, фары
+  } else if (type === 'maus') {
+    // «Маус»: широкие бортовые экраны, перекрывающие верх гусениц, и развитый наклонный лоб
+    c.fillStyle = spec.base; c.globalAlpha = 0.92;
+    rr(c, -H + 2, -hw + 2, H * 2 - 4, 18, 3); c.fill();
+    rr(c, -H + 2, hw - 20, H * 2 - 4, 18, 3); c.fill();
+    c.globalAlpha = 1;
+    const skirtGrad = c.createLinearGradient(0, -hw, 0, hw);
+    skirtGrad.addColorStop(0, 'rgba(255,255,255,0.10)'); skirtGrad.addColorStop(0.45, 'rgba(0,0,0,0)'); skirtGrad.addColorStop(1, 'rgba(0,0,0,0.3)');
+    c.fillStyle = skirtGrad; rr(c, -H + 2, -hw + 2, H * 2 - 4, 18, 3); c.fill(); rr(c, -H + 2, hw - 20, H * 2 - 4, 18, 3); c.fill();
+    c.strokeStyle = 'rgba(25,30,20,0.55)'; c.lineWidth = 1.4;
+    for (const sd of [-1, 1]) {
+      const yy = sd > 0 ? hw - 11 : -hw + 11;
+      c.beginPath(); c.moveTo(-H + 8, yy); c.lineTo(H - 8, yy); c.stroke();
+      for (let sx = -H + 20; sx < H - 14; sx += 24) { c.beginPath(); c.moveTo(sx, yy - 7); c.lineTo(sx, yy + 7); c.stroke(); }
+      c.fillStyle = 'rgba(18,22,15,0.55)';
+      for (let sx = -H + 14; sx < H - 10; sx += 24) { c.fillRect(sx - 1, yy - 1, 2, 2); }
+    }
+    c.strokeStyle = 'rgba(25,30,20,0.55)'; c.lineWidth = 1.4;
+    c.strokeRect(-H + 14, -Wd + 4, H * 2 - 34, Wd * 2 - 8);
+    c.beginPath(); c.moveTo(H - 10, -Wd + 4); c.lineTo(H - 10, Wd - 4); c.stroke();
+    c.fillStyle = 'rgba(30,32,24,0.7)'; rr(c, H - 36, -10, 13, 20, 3); c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.14)'; c.fillRect(H - 32, -8, 2, 16);
+    c.fillStyle = '#f1d27a'; c.beginPath(); c.arc(H - 5, -Wd + 7, 2.4, 0, TAU); c.arc(H - 5, Wd - 7, 2.4, 0, TAU); c.fill();
+  } else if (type === 'kv2' || type === 'kv1') {
+    // КВ-2 и КВ-1: клёпаная рамка бортов, люк механика-водителя, фары
     c.strokeStyle = 'rgba(25,30,20,0.55)'; c.lineWidth = 1.4;
     c.strokeRect(-H + 14, -Wd + 4, H * 2 - 34, Wd * 2 - 8);
     c.fillStyle = 'rgba(30,32,24,0.7)'; rr(c, H - 30, -8, 12, 16, 3); c.fill();
@@ -2314,6 +2422,13 @@ function paintTank(c, type, turretRel, recoil, trackOff, mod, gunPitch) {
   c.fillStyle = 'rgba(255,255,255,0.16)'; c.fillRect(gx, -s.gunW / 2, glen, 1.4);
   if (s.brake) { c.fillStyle = '#1b1d17'; rr(c, gx + glen - 10, -s.gunW / 2 - 3.2, 14, s.gunW + 6.4, 3); c.fill(); }
   else { c.fillStyle = '#1b1d17'; rr(c, gx + glen - 5, -s.gunW / 2 - 1.6, 7, s.gunW + 3.2, 2); c.fill(); }
+  if (type === 'maus') {
+    // спаренная 75-мм пушка рядом с 128-мм
+    const cy2 = -s.gunW / 2 - 5.8, cl2 = Math.max(8, glen * 0.68);
+    c.fillStyle = '#24261f'; c.fillRect(gx + 5, cy2, cl2, 3.1);
+    c.fillStyle = 'rgba(255,255,255,0.13)'; c.fillRect(gx + 5, cy2, cl2, 1);
+    c.fillStyle = '#1b1d17'; rr(c, gx + 5 + cl2 - 4, cy2 - 0.8, 5, 4.7, 1.4); c.fill();
+  }
   c.fillStyle = spec.base; rr(c, 8, -9, 16, 18, 4); c.fill();
   c.strokeStyle = '#181a12'; c.lineWidth = 2; c.stroke();
   turretPath(c, type);
@@ -2334,8 +2449,16 @@ function paintTank(c, type, turretRel, recoil, trackOff, mod, gunPitch) {
     c.fillStyle = spec.camoA; c.beginPath(); c.arc(-13, -8, 6.5, 0, TAU); c.fill();
     c.strokeStyle = '#181a12'; c.lineWidth = 1.6; c.stroke();
     c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(-27, -14, 4, 28);
-  } else if (type === 'kv2' || type === 'maus') {
-    // КВ-2 и Маус: кормовой люк, заклёпочный шов и командирский лючок на огромной башне
+  } else if (type === 'maus') {
+    // «Маус»: огромная коробчатая башня с поручнями, кормовым люком и командирской башенкой
+    c.strokeStyle = 'rgba(25,30,20,0.5)'; c.lineWidth = 1.3;
+    for (const yy of [-s.turretR * 0.48, 0, s.turretR * 0.48]) { c.beginPath(); c.moveTo(-27, yy); c.lineTo(20, yy); c.stroke(); }
+    c.fillStyle = 'rgba(0,0,0,0.24)'; c.beginPath(); c.arc(-12, 8, 6.4, 0, TAU); c.fill();
+    c.fillStyle = spec.camoB; c.beginPath(); c.arc(-13, 7, 5.4, 0, TAU); c.fill();
+    c.strokeStyle = '#181a12'; c.lineWidth = 1.5; c.stroke();
+    c.fillStyle = 'rgba(30,32,24,0.72)'; rr(c, -31, -7, 8, 14, 2); c.fill();
+  } else if (type === 'kv2') {
+    // КВ-2: кормовой люк, заклёпочный шов и командирский лючок на огромной башне
     c.strokeStyle = 'rgba(25,30,20,0.5)'; c.lineWidth = 1.4;
     c.strokeRect(-25, -s.turretR + 9, 34, s.turretR * 2 - 18);
     c.fillStyle = 'rgba(0,0,0,0.22)'; c.beginPath(); c.arc(-12, -9, 8, 0, TAU); c.fill();
@@ -2358,54 +2481,263 @@ function paintTank(c, type, turretRel, recoil, trackOff, mod, gunPitch) {
   c.restore();
 }
 
-function drawBomberShadow2D(c, b) {
+function aircraftPalette(id, enemy) {
+  const M = AIRCRAFT_MODELS[id] || AIRCRAFT_MODELS.air_he111;
+  const t = enemy ? 0.86 : 1;
+  const C = rgb => 'rgb(' + Math.round(rgb[0] * t) + ',' + Math.round(rgb[1] * t) + ',' + Math.round(rgb[2] * t) + ')';
+  return {
+    M, lerp: (a, b, k) => a + (b - a) * k,
+    main: C(M.colors.main), light: C(M.colors.light), dark: C(M.colors.dark), glass: C(M.colors.glass), accent: C(M.colors.accent),
+    glassHi: 'rgba(190,224,244,0.85)', glassLo: 'rgba(18,30,40,0.9)', ink: 'rgba(10,13,9,0.9)'
+  };
+}
+
+// Крыло самолёта вид сверху: две трапеции (корневая и концевая части), заливка с градиентом и тонким кантом.
+// sd = ±1 (право/лево), alpha0..alpha1 — доля размаха [0..1] от корня до конца крыла.
+function aircraftWingQuad(c, M, sd, a0, a1, pal, opts) {
+  const L = pal.lerp, o = opts || {};
+  const wide = v => 1 - (v - 0.5) * (v - 0.5) * 4; // наибольшая хорда в корне и меньшая у конца
+  const f0 = L(M.wingFront, M.wingTipFront, 0.5), b0 = L(M.wingBack, M.wingTipBack, 0.5);
+  const chordAt = v => {
+    const f = v <= 0.5 ? L(M.wingFront, f0, v * 2) : L(f0, M.wingTipFront, (v - 0.5) * 2);
+    const b = v <= 0.5 ? L(M.wingBack, b0, v * 2) : L(b0, M.wingTipBack, (v - 0.5) * 2);
+    return { f, b };
+  };
+  const rootZ = M.bodyW * 0.65;
+  const zAt = v => rootZ + (M.span - rootZ) * v;
+  const c0 = chordAt(a0), c1 = chordAt(a1);
+  const z0 = zAt(a0), z1 = zAt(a1) * (o.flip ? 1 : 1);
+  const lead = o.lead || pal.main, trail = o.trail || pal.light;
+  const g = c.createLinearGradient(c0.f, sd * z0, c1.b, sd * z1);
+  g.addColorStop(0, lead); g.addColorStop(0.55, pal.main); g.addColorStop(1, trail);
+  c.beginPath();
+  c.moveTo(c0.f, sd * z0);
+  c.lineTo(c1.f, sd * z1);
+  c.lineTo(c1.b, sd * z1);
+  c.lineTo(c0.b, sd * z0);
+  c.closePath();
+  c.fillStyle = g; c.fill();
+  // тёмная нижняя кромка и светлый блик передней
+  c.strokeStyle = 'rgba(0,0,0,0.28)'; c.lineWidth = 2.2;
+  c.beginPath(); c.moveTo(c1.b + 1, sd * z1 * 0.985); c.lineTo(c0.b + 1, sd * z0); c.stroke();
+  c.strokeStyle = pal.ink; c.lineWidth = 1.8; c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,0.30)'; c.lineWidth = 1.1;
+  c.beginPath(); c.moveTo(c0.f - 1.5, sd * z0 * 1.06); c.lineTo(c1.f + 1.5, sd * z1 * 0.99); c.stroke();
+  // нервюры/панели: короткие линии вдоль размаха
+  c.strokeStyle = 'rgba(0,0,0,0.14)'; c.lineWidth = 1;
+  for (let k = 1; k < 4; k++) {
+    const v = L(a0, a1, k / 4), cc = chordAt(v), zz = zAt(v);
+    c.beginPath(); c.moveTo(cc.f - 2, sd * zz); c.lineTo(cc.b + 2, sd * zz); c.stroke();
+  }
+  return { f: chordAt(a1).f, b: chordAt(a1).b, z: z1, cf: c0.f, cb: c0.b };
+}
+
+function drawAircraftTop2D(c, id, enemy, prop) {
+  const pal = aircraftPalette(id, enemy);
+  const M = pal.M, L = pal.lerp;
+  const main = pal.main, light = pal.light, dark = pal.dark, glass = pal.glass, accent = pal.accent;
+  c.lineJoin = 'round';
+
+  // --- Тень под самолётом ---
   c.save();
-  c.translate(b.x + 26, b.y + 18); c.rotate(b.angle);
+  c.shadowColor = 'rgba(0,0,0,0.45)'; c.shadowBlur = 12; c.shadowOffsetX = 6; c.shadowOffsetY = 9;
+
+  // --- Горизонтальное хвостовое оперение ---
+  const hzIn = M.bodyW * 0.42;
+  const hFinG = c.createLinearGradient(M.tailX0, 0, M.tailX1, 0);
+  hFinG.addColorStop(0, pal.main); hFinG.addColorStop(1, pal.light);
+  for (const sd of [-1, 1]) {
+    const zA = sd * (M.tailX1 + 3) * 1.0;
+    c.beginPath();
+    c.moveTo(M.tailX1, sd * hzIn);
+    c.lineTo(M.tailX1 + 2 + sd * 0, sd * M.tailSpan * 0.72);
+    c.lineTo(M.tailX0 + 2, sd * M.tailSpan);
+    c.lineTo(M.tailX0, sd * hzIn * 0.72);
+    c.closePath();
+    c.fillStyle = hFinG; c.fill();
+    c.strokeStyle = pal.ink; c.lineWidth = 1.8; c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,0.22)'; c.lineWidth = 1.1;
+    c.beginPath(); c.moveTo(M.tailX1 - 1, sd * hzIn * 1.12); c.lineTo(M.tailX1 + 2, sd * M.tailSpan * 0.86); c.stroke();
+  }
+
+  // --- Крылья ---
+  for (const sd of [-1, 1]) {
+    const wTip = aircraftWingQuad(c, M, sd, 0, 1, pal, {});
+    // концевая полоса/опознавательный знак
+    const mt = 0.56;
+    const cF = L(M.wingFront, M.wingTipFront, mt), cB = L(M.wingBack, M.wingTipBack, mt);
+    const zc = M.bodyW * 0.65 + (M.span - M.bodyW * 0.65) * mt;
+    const mx = (cF + cB) / 2, mz = sd * zc;
+    if (M.stripes) {
+      // полосы «узнавания» на внешней консоли (P-47)
+      c.save();
+      c.globalAlpha = 0.85;
+      c.fillStyle = accent;
+      const v0 = 0.66, v1 = 0.72;
+      for (const [a, b] of [[0.60, 0.65], [0.70, 0.75], [0.80, 0.85]]) {
+        const cf0 = L(M.wingFront, M.wingTipFront, a), cb0 = L(M.wingBack, M.wingTipBack, a);
+        const cf1 = L(M.wingFront, M.wingTipFront, b), cb1 = L(M.wingBack, M.wingTipBack, b);
+        const za = sd * (M.bodyW * 0.65 + (M.span - M.bodyW * 0.65) * a), zb = sd * (M.bodyW * 0.65 + (M.span - M.bodyW * 0.65) * b);
+        c.beginPath(); c.moveTo(cf0, za); c.lineTo(cf1, zb); c.lineTo(cb1, zb); c.lineTo(cb0, za); c.closePath(); c.fill();
+      }
+      c.restore();
+    }
+    // круглая эмблема на крыле
+    c.fillStyle = accent;
+    c.beginPath(); c.ellipse(mx, mz, Math.max(4, (cF - cB) * 0.16), Math.max(5, M.bodyW * 0.34), 0, 0, TAU); c.fill();
+    c.strokeStyle = 'rgba(20,24,18,0.6)'; c.lineWidth = 1; c.stroke();
+    c.fillStyle = pal.main;
+    c.beginPath(); c.ellipse(mx, mz, Math.max(2, (cF - cB) * 0.07), Math.max(2.4, M.bodyW * 0.15), 0, 0, TAU); c.fill();
+  }
+
+  // --- Мотогондолы двигателей (двухмоторные) ---
+  if (M.engines && M.engines.length) {
+    for (let ei = 0; ei < M.engines.length; ei++) {
+      const zc = M.engines[ei];
+      const x0 = M.engineX0, x1 = M.engineX1, wE = M.engineW;
+      const eg = c.createLinearGradient(0, zc - wE, 0, zc + wE);
+      eg.addColorStop(0, light); eg.addColorStop(0.5, main); eg.addColorStop(1, dark);
+      c.fillStyle = eg; c.strokeStyle = pal.ink; c.lineWidth = 2;
+      c.beginPath(); c.ellipse((x0 + x1) / 2, zc, (x1 - x0) / 2, wE, 0, 0, TAU); c.fill(); c.stroke();
+      c.fillStyle = 'rgba(255,255,255,0.16)';
+      c.beginPath(); c.ellipse((x0 + x1) / 2 - 2, zc - wE * 0.36, (x1 - x0) * 0.3, wE * 0.28, 0, 0, TAU); c.fill();
+      // кок и лопасти винта
+      c.fillStyle = dark; c.beginPath(); c.ellipse(x1 + 1, zc, 2.8, wE * 0.86, 0, 0, TAU); c.fill(); c.stroke();
+      c.fillStyle = accent; c.beginPath(); c.ellipse(x1 + 3.5, zc, 2.2, 1.9, 0, 0, TAU); c.fill();
+      const ang = prop + ei * 1.2;
+      const bl = Math.abs(Math.cos(ang));
+      c.strokeStyle = 'rgba(235,235,215,0.55)'; c.lineWidth = 2.2;
+      c.beginPath(); c.moveTo(x1 + 2, zc - wE * 0.92); c.lineTo(x1 + 2, zc + wE * 0.92); c.stroke();
+      if (bl < 0.55) {
+        c.strokeStyle = 'rgba(235,235,215,0.25)'; c.lineWidth = 1.4;
+        c.beginPath(); c.ellipse(x1 + 2, zc, 2.4 + bl * 2, wE * 1.0, 0, 0, TAU); c.stroke();
+      }
+    }
+  }
+
+  // --- Фюзеляж ---
+  const fg = c.createLinearGradient(M.tail, 0, M.nose, 0);
+  fg.addColorStop(0, main); fg.addColorStop(0.45, light); fg.addColorStop(0.75, main);
+  c.fillStyle = fg; c.strokeStyle = pal.ink; c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(M.nose, 0);
+  c.bezierCurveTo(M.nose - 3, -M.bodyW * 0.55, M.nose - 10, -M.bodyW * 0.9, M.nose - 22, -M.bodyW);
+  c.lineTo(M.nose - 34, -M.bodyW * 0.92);
+  c.lineTo(M.tail + 20, -M.bodyW * 0.42);
+  c.lineTo(M.tail, -M.bodyW * 0.16);
+  c.lineTo(M.tail, M.bodyW * 0.16);
+  c.lineTo(M.tail + 20, M.bodyW * 0.42);
+  c.lineTo(M.nose - 34, M.bodyW * 0.92);
+  c.lineTo(M.nose - 22, M.bodyW);
+  c.bezierCurveTo(M.nose - 10, M.bodyW * 0.9, M.nose - 3, M.bodyW * 0.55, M.nose, 0);
+  c.closePath(); c.fill(); c.stroke();
+  // объём: блик по верхнему борту, тень по нижнему
+  c.strokeStyle = 'rgba(255,255,255,0.24)'; c.lineWidth = 1.5;
+  c.beginPath(); c.moveTo(M.nose - 14, -M.bodyW * 0.4); c.lineTo(M.tail + 18, -M.bodyW * 0.2); c.stroke();
+  c.strokeStyle = 'rgba(0,0,0,0.30)'; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(M.nose - 14, M.bodyW * 0.42); c.lineTo(M.tail + 18, M.bodyW * 0.2); c.stroke();
+
+  // --- Одномоторный нос ---
+  if (!M.engines || !M.engines.length) {
+    if (M.noseStyle === 'radial') {
+      // радиальный двигатель: кольцевой обтекатель
+      const rg = c.createRadialGradient(M.nose - 9, -M.bodyW * 0.2, 2, M.nose - 7, 0, M.bodyW * 0.8);
+      rg.addColorStop(0, light); rg.addColorStop(1, dark);
+      c.fillStyle = rg; c.strokeStyle = pal.ink; c.lineWidth = 1.8;
+      c.beginPath(); c.ellipse(M.nose - 7, 0, 10, M.bodyW * 0.62, 0, 0, TAU); c.fill(); c.stroke();
+    } else {
+      // рядный двигатель: вытянутый капот
+      c.fillStyle = main; c.strokeStyle = pal.ink; c.lineWidth = 1.8;
+      c.beginPath(); c.ellipse(M.nose - 8, 0, 13, M.bodyW * 0.52, 0, 0, TAU); c.fill(); c.stroke();
+    }
+    c.fillStyle = accent; c.strokeStyle = pal.ink; c.lineWidth = 1.4;
+    c.beginPath(); c.ellipse(M.nose + 3, 0, 4.2, 2.3, 0, 0, TAU); c.fill(); c.stroke();
+    const ang = prop || 0, bl = Math.abs(Math.cos(ang));
+    c.strokeStyle = 'rgba(235,235,215,0.62)'; c.lineWidth = 2.4;
+    c.beginPath(); c.moveTo(M.nose + 2, -M.bodyW * 0.92); c.lineTo(M.nose + 2, M.bodyW * 0.92); c.stroke();
+    if (bl < 0.55) {
+      c.strokeStyle = 'rgba(235,235,215,0.26)'; c.lineWidth = 1.4;
+      c.beginPath(); c.ellipse(M.nose + 2, 0, 2.4 + bl * 2, M.bodyW * 0.92, 0, 0, TAU); c.stroke();
+    }
+  }
+
+  // --- Фонарь кабины ---
+  const cx0 = M.cockpitX0, cx1 = M.cockpitX1, cw2 = M.cockpitW, cm = (cx0 + cx1) / 2;
+  const gg = c.createLinearGradient(0, -cw2, 0, cw2);
+  gg.addColorStop(0, pal.glassHi); gg.addColorStop(0.45, glass); gg.addColorStop(1, pal.glassLo);
+  c.fillStyle = gg; c.strokeStyle = 'rgba(12,18,14,0.95)'; c.lineWidth = 1.6;
+  c.beginPath(); c.ellipse(cm, 0, (cx1 - cx0) / 2, cw2, 0, 0, TAU); c.fill(); c.stroke();
+  // переплёт фонаря
+  c.strokeStyle = 'rgba(18,26,22,0.65)'; c.lineWidth = 1;
+  for (const k of [-0.35, 0.0, 0.35]) {
+    c.beginPath(); c.moveTo(cm + k * (cx1 - cx0), -cw2 * 0.86); c.quadraticCurveTo(cm + k * (cx1 - cx0) * 1.15, 0, cm + k * (cx1 - cx0), cw2 * 0.86); c.stroke();
+  }
+  c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 1.3;
+  c.beginPath(); c.moveTo(cm - (cx1 - cx0) * 0.28, -cw2 * 0.46); c.quadraticCurveTo(cm, -cw2 * 0.68, cm + (cx1 - cx0) * 0.2, -cw2 * 0.4); c.stroke();
+  // остекление носа бомбардировщика
+  if (M.glazed) {
+    const gx0 = M.cockpitX1 - 2, gx1 = M.nose - 8;
+    c.fillStyle = gg; c.strokeStyle = 'rgba(12,18,14,0.95)'; c.lineWidth = 1.5;
+    c.beginPath(); c.ellipse((gx0 + gx1) / 2, 0, Math.max(5, (gx1 - gx0) / 2), M.bodyW * 0.64, 0, 0, TAU); c.fill(); c.stroke();
+    c.strokeStyle = 'rgba(18,26,22,0.6)'; c.lineWidth = 1;
+    for (const dy of [-0.36, 0, 0.36]) { c.beginPath(); c.moveTo(gx0 + 1, M.bodyW * dy); c.lineTo(gx1 - 1, M.bodyW * dy); c.stroke(); }
+    c.beginPath(); c.moveTo((gx0 + gx1) / 2 - 1, -M.bodyW * 0.6); c.lineTo((gx0 + gx1) / 2 - 1, M.bodyW * 0.6); c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,0.45)'; c.lineWidth = 1.2;
+    c.beginPath(); c.moveTo(gx0 + 5, -M.bodyW * 0.34); c.quadraticCurveTo(gx0 + 12, -M.bodyW * 0.5, gx0 + 18, -M.bodyW * 0.3); c.stroke();
+  }
+
+  // --- Киль (сверху видно его гребень) ---
+  const fins = M.twinTail ? [-M.tailSpan * 0.58, M.tailSpan * 0.58] : [0, 0];
+  for (let i = 0; i < fins.length; i++) {
+    const zf = fins[i], fw = M.twinTail ? 2.6 : 2.8;
+    const kg = c.createLinearGradient(M.finX0, zf, M.finX1, zf);
+    kg.addColorStop(0, dark); kg.addColorStop(0.55, main); kg.addColorStop(1, light);
+    c.fillStyle = kg; c.strokeStyle = pal.ink; c.lineWidth = 1.6;
+    c.beginPath();
+    c.moveTo(M.finX1, zf - fw * 0.45);
+    c.lineTo(M.finX1 + 1, zf + fw * 0.45);
+    c.lineTo(M.finX0 + 4, zf + fw);
+    c.lineTo(M.finX0, zf - fw);
+    c.lineTo(M.finX0 + 4, zf - fw);
+    c.closePath(); c.fill(); c.stroke();
+    if (!M.twinTail) {
+      // руль направления: шов в конце киля
+      c.strokeStyle = 'rgba(0,0,0,0.35)'; c.lineWidth = 1;
+      c.beginPath(); c.moveTo(M.finX1 - 4, -fw * 0.6); c.lineTo(M.finX1 - 4, fw * 0.6); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,0.3)'; c.lineWidth = 1.1;
+      c.beginPath(); c.moveTo(M.finX1 - 1, -fw * 0.34); c.lineTo(M.finX0 + 7, -fw * 0.75); c.stroke();
+    } else {
+      c.fillStyle = accent; c.beginPath(); c.ellipse(M.finX0 + 6, zf, fw * 0.55, fw * 1.0, 0, 0, TAU); c.fill();
+    }
+  }
+
+  // --- Кормовая турель ---
+  if (M.engines && M.engines.length || M.engines === undefined) {
+    c.fillStyle = dark; c.strokeStyle = pal.ink; c.lineWidth = 1.4;
+    c.beginPath(); c.ellipse(M.tail + 1, 0, 3.4, M.bodyW * 0.36, 0, 0, TAU); c.fill(); c.stroke();
+    c.fillStyle = glass; c.beginPath(); c.ellipse(M.tail + 2, 0, 1.8, M.bodyW * 0.24, 0, 0, TAU); c.fill();
+  }
+
+  c.restore();
+}
+function drawBomberShadow2D(c, b) {
+  const M = AIRCRAFT_MODELS[b.type] || AIRCRAFT_MODELS.air_he111;
+  c.save(); c.translate(b.x + 26, b.y + 18); c.rotate(b.angle);
   c.fillStyle = 'rgba(8,10,6,0.22)';
-  c.beginPath(); c.ellipse(0, 0, 56, 10, 0, 0, TAU); c.fill();
-  c.beginPath(); c.moveTo(-24, -8); c.lineTo(16, -8); c.lineTo(12, -64); c.lineTo(-10, -64); c.closePath(); c.fill();
-  c.beginPath(); c.moveTo(-24, 8); c.lineTo(16, 8); c.lineTo(12, 64); c.lineTo(-10, 64); c.closePath(); c.fill();
+  c.beginPath(); c.ellipse((M.nose + M.tail) / 2, 0, (M.nose - M.tail) * 0.48, M.bodyW * 0.8, 0, 0, TAU); c.fill();
+  for (const sd of [-1, 1]) {
+    const rootZ = M.bodyW * 0.6;
+    c.beginPath(); c.moveTo(M.wingFront, sd * rootZ); c.lineTo(M.wingTipFront, sd * M.span); c.lineTo(M.wingTipBack, sd * M.span); c.lineTo(M.wingBack, sd * rootZ); c.closePath(); c.fill();
+  }
+  c.beginPath(); c.moveTo(M.tailX0, -M.tailSpan); c.lineTo(M.tailX1, -M.bodyW * 0.3); c.lineTo(M.tailX1, M.bodyW * 0.3); c.lineTo(M.tailX0, M.tailSpan); c.closePath(); c.fill();
   c.restore();
 }
 function drawBomber2D(c, b) {
   const enemy = b.team === 'enemy';
-  const green = enemy ? '#6b5d47' : '#5c6b47', light = enemy ? '#8c7b5f' : '#7b8b5f', dark = '#3e4a33', glass = '#243b4d', red = enemy ? '#b9412f' : '#d24b36';
-  c.save();
-  c.translate(b.x, b.y); c.rotate(b.angle);
+  c.save(); c.translate(b.x, b.y); c.rotate(b.angle);
   const bank = clamp(b.bank || 0, -0.5, 0.5);
   c.scale(1, 1 + Math.abs(bank) * 0.32);
-  // крылья и хвостовое оперение
-  c.fillStyle = green; c.strokeStyle = '#1b2017'; c.lineWidth = 2;
-  c.beginPath();
-  c.moveTo(18, -8); c.lineTo(8, -64); c.lineTo(-12, -64); c.lineTo(-24, -8);
-  c.lineTo(-24, 8); c.lineTo(-12, 64); c.lineTo(8, 64); c.lineTo(18, 8); c.closePath();
-  c.fill(); c.stroke();
-  c.beginPath();
-  c.moveTo(-38, -7); c.lineTo(-49, -31); c.lineTo(-58, -31); c.lineTo(-52, -7);
-  c.lineTo(-52, 7); c.lineTo(-58, 31); c.lineTo(-49, 31); c.lineTo(-38, 7); c.closePath();
-  c.fill(); c.stroke();
-  // фюзеляж
-  c.fillStyle = green;
-  c.beginPath();
-  c.moveTo(58, 0); c.quadraticCurveTo(48, -10, 26, -9); c.lineTo(-50, -7); c.lineTo(-58, -2);
-  c.lineTo(-58, 2); c.lineTo(-50, 7); c.lineTo(26, 9); c.quadraticCurveTo(48, 10, 58, 0); c.closePath();
-  c.fill(); c.stroke();
-  // кабина и остекление носа
-  c.fillStyle = glass;
-  c.beginPath(); c.ellipse(43, 0, 9, 5.5, 0, 0, TAU); c.fill(); c.stroke();
-  c.beginPath(); c.ellipse(17, 0, 10, 5, 0, 0, TAU); c.fill(); c.stroke();
-  c.fillStyle = light;
-  c.fillRect(-47, -3, 22, 6);
-  // мотогондолы и винты
-  for (const sd of [-1, 1]) {
-    c.fillStyle = green; c.fillRect(-2, sd * 17 - 6, 28, 12); c.strokeRect(-2, sd * 17 - 6, 28, 12);
-    c.fillStyle = dark; c.beginPath(); c.arc(27, sd * 17, 10, 0, TAU); c.fill(); c.stroke();
-    c.save(); c.translate(28, sd * 17); c.rotate(b.prop + sd * 1.2);
-    c.strokeStyle = 'rgba(235,235,215,0.55)'; c.lineWidth = 2.2;
-    c.beginPath(); c.moveTo(-12, 0); c.lineTo(12, 0); c.moveTo(0, -12); c.lineTo(0, 12); c.stroke();
-    c.restore();
-    c.fillStyle = red; c.beginPath(); c.arc(-3, sd * 41, 4.2, 0, TAU); c.fill();
-  }
+  drawAircraftTop2D(c, b.type, enemy, b.prop || 0);
   c.restore();
 }
 function drawTracers2D(c) {
@@ -3820,6 +4152,58 @@ function drawMinimap() {
   mctx.strokeStyle = 'rgba(232,176,74,0.5)'; mctx.lineWidth = 1; mctx.strokeRect(0.5, 0.5, S - 1, S - 1);
 }
 
+// Общая финальная атмосфера для 2D и 3D: лёгкая виньетка, тёплый свет и пылинки
+function drawAtmosphere(mode) {
+  const w = cw, h = ch, t = (G && G.time) || 0;
+  ctx.save();
+  const vg = ctx.createRadialGradient(w * 0.5, h * 0.46, Math.min(w, h) * 0.26, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
+  vg.addColorStop(0, 'rgba(0,0,0,0)');
+  vg.addColorStop(0.72, 'rgba(6,10,8,' + (mode === 3 ? 0.07 : 0.06) + ')');
+  vg.addColorStop(1, 'rgba(6,10,8,' + (mode === 3 ? 0.42 : 0.38) + ')');
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, w, h);
+  // Тёплый контровой свет с верхнего левого угла и холодный оттенок внизу
+  ctx.globalCompositeOperation = 'soft-light';
+  const it = ctx.createLinearGradient(0, 0, w, h);
+  it.addColorStop(0, mode === 3 ? 'rgba(255,214,150,0.20)' : 'rgba(255,222,160,0.22)');
+  it.addColorStop(0.5, 'rgba(255,255,255,0.015)');
+  it.addColorStop(1, mode === 3 ? 'rgba(24,44,64,0.20)' : 'rgba(18,32,30,0.22)');
+  ctx.fillStyle = it; ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+  // Пылинки и лучики света в воздухе
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const n = mode === 3 ? 30 : 22;
+  for (let i = 0; i < n; i++) {
+    const ph = t * 0.28 + i * 1.71;
+    const px = ((i * 163 + Math.sin(ph) * 70 + w * 0.5) % (w + 40) + (w + 40)) % (w + 40) - 20;
+    const py = h * 0.18 + ((i * 71) % Math.max(1, Math.floor(h * 0.7))) + Math.cos(ph * 0.8) * 26;
+    const size = 0.9 + (i % 4) * 0.55;
+    const a = 0.05 + (i % 5) * 0.018;
+    const g = ctx.createRadialGradient(px, py, 0, px, py, size * 5);
+    g.addColorStop(0, 'rgba(255,236,196,' + a.toFixed(3) + ')');
+    g.addColorStop(1, 'rgba(255,236,196,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, size * 5, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+  // Едва заметное плёночное зерно поверх кадра
+  if (!drawAtmosphere._grain) {
+    const gc = document.createElement('canvas'); gc.width = 128; gc.height = 128;
+    const gx = gc.getContext('2d'); const gd = gx.createImageData(128, 128);
+    for (let i = 0; i < gd.data.length; i += 4) {
+      const v = (Math.random() * 255) | 0;
+      gd.data[i] = v; gd.data[i + 1] = v; gd.data[i + 2] = v; gd.data[i + 3] = 255;
+    }
+    gx.putImageData(gd, 0, 0); drawAtmosphere._grain = gc;
+  }
+  const pat = ctx.createPattern(drawAtmosphere._grain, 'repeat');
+  if (pat) {
+    ctx.save();
+    ctx.globalAlpha = mode === 3 ? 0.028 : 0.035;
+    ctx.fillStyle = pat; ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
+}
+
 function render() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, cw, ch);
@@ -3830,6 +4214,7 @@ function render() {
   if (view3D) {
     render3D();
     if (G.state === 'battle') drawCrosshair();
+    drawAtmosphere(3);
     drawMinimap();
     return;
   }
@@ -3911,6 +4296,7 @@ function render() {
   vg2.addColorStop(0, 'rgba(0,0,0,0)'); vg2.addColorStop(0.74, 'rgba(8,12,8,0.06)'); vg2.addColorStop(1, 'rgba(6,10,6,0.3)');
   ctx.fillStyle = vg2; ctx.fillRect(0, 0, cw, ch);
   if (G.state === 'battle') drawCrosshair();
+  drawAtmosphere(2);
   drawMinimap();
 }
 /* ================= Интерфейс боя ================= */
@@ -6444,6 +6830,7 @@ function buildRealTank(type, P, TP, pal, rec) {
   if (type === 'shilka') { buildShilkaReal(P, TP, pal, rec); return; }
   if (type === 'gepard') { buildGepardReal(P, TP, pal, rec); return; }
   if (type === 'patriot') { buildPatriotReal(P, TP, pal, rec); return; }
+  if (type === 'maus') { buildMausReal(P, TP, pal, rec); return; }
   const cfg = Object.assign({}, REAL_DEF, REAL_TANK[type] || {});
   const SH = SHAPES[type];
   const half = SH.len / 2;
@@ -7359,6 +7746,169 @@ function buildLeopard(P, TP, pal, rec) {
 }
 
 /* ---------- Маус ---------- */
+/* ---------- Маус по эталонным фото: сверхтяжёлый корпус с мощным наклонным лбом,
+   огромная коробчатая башня, длинная 128-мм пушка и спаренная 75-мм, два антенны ---------- */
+function buildMausReal(P, TP, pal, rec) {
+  const SH = SHAPES.maus;
+  const half = SH.len / 2;
+  const hw = hullWidth('maus');
+  const w = SH.wid / 2;
+  const base = pal.base, roof = pal.roof, dark = pal.dark, gun = pal.gun, armor = pal.armor, wheelCol = pal.wheel, track = pal.track;
+
+  // 1. Ходовая часть: широкие гусеницы, 8 опорных катков, крылья и бортовые экраны
+  for (const sd of [-1, 1]) {
+    const zA = Math.min(sd * (hw - 1.8), sd * (w - 2.2)), zB = Math.max(sd * (hw - 1.8), sd * (w - 2.2));
+    const loop = [
+      [-half + 4, 3.0], [-half + 10, 0.9], [half - 12, 0.9], [half - 3, 3.0],
+      [half + 0.6, 11], [half - 2, 25], [half - 8, 37], [-half + 8, 37], [-half - 2, 25], [-half + 0.6, 11]
+    ];
+    extrudeLoop(P, loop, zA, zB, track, dark);
+    for (let i = 0; i < 8; i++) {
+      const wx = -62 + i * 17.4;
+      pushRoadWheelLite(P, wx, 14.5, sd * (w - 8.6), sd * (w - 1.4), 10.4, wheelCol, armor);
+      pushRoadWheelLite(P, wx, 14.5, sd * (w - 1.4), sd * (w + 0.3), 4.7, armor, dark);
+    }
+    for (let tx = -half + 15; tx <= half - 15; tx += 8.5) {
+      pushLocalBox(P, tx - 2.6, tx + 2.6, 37.0, 38.4, zA + 1.2, zB - 1.2, dark, armor);
+    }
+    const fz0 = Math.min(sd * (hw - 1.5), sd * (w + 3.0)), fz1 = Math.max(sd * (hw - 1.5), sd * (w + 3.0));
+    pushLocalBox(P, -half + 2, half - 2, 37.8, 39.7, fz0, fz1, base, roof);
+    const sz0 = Math.min(sd * (w + 0.7), sd * (w + 3.4)), sz1 = Math.max(sd * (w + 0.7), sd * (w + 3.4));
+    pushLocalBox(P, -half + 7, half - 7, 22.6, 37.8, sz0, sz1, base, roof);
+    const top0 = Math.min(sd * (w + 0.2), sd * (w + 4.0)), top1 = Math.max(sd * (w + 0.2), sd * (w + 4.0));
+    pushLocalBox(P, -half + 7, half - 7, 37.8, 39.9, top0, top1, armor, base);
+    for (let sx = -half + 14; sx <= half - 14; sx += 15.5) {
+      const r0 = Math.min(sd * (w + 3.4), sd * (w + 4.05)), r1 = Math.max(sd * (w + 3.4), sd * (w + 4.05));
+      pushLocalBox(P, sx - 0.75, sx + 0.75, 23.5, 37.2, r0, r1, dark, dark);
+    }
+    for (let sx = -half + 12; sx <= half - 12; sx += 15.5) {
+      const r0 = Math.min(sd * (w + 3.4), sd * (w + 4.0)), r1 = Math.max(sd * (w + 3.4), sd * (w + 4.0));
+      pushLocalBox(P, sx - 1.0, sx + 1.0, 35.0, 36.0, r0, r1, armor, dark);
+    }
+    pushLocalBox(P, half - 8, half + 1.5, 36.0, 39.2, fz0, fz1, base, dark);
+    pushLocalBox(P, -half - 1.5, -half + 8, 36.0, 39.2, fz0, fz1, base, dark);
+  }
+  pushHeadlights(P, half - 17, 39.8, w - 7.5, LAMP_RGB);
+
+  // 2. Корпус: массивная коробка с высоким бортом и огромным наклонным лбом
+  const wBot = hw * 0.94, wSide = hw, wUp = hw, wTop = hw * 0.94;
+  const rings = [
+    hullSection(P, -half + 2, 17, 47, wBot * 0.86, wSide * 0.92, wUp * 0.95, wTop * 0.9),
+    hullSection(P, -half * 0.72, 16, 54, wBot * 0.95, wSide * 0.98, wUp, wTop * 0.97),
+    hullSection(P, -half * 0.15, 16, 56, wBot, wSide, wUp, wTop),
+    hullSection(P, 24, 16, 56, wBot, wSide, wUp, wTop),
+    hullSection(P, 44, 18, 54.5, wBot * 0.99, wSide, wUp, wTop * 0.97),
+    hullSection(P, 63, 23, 43, wBot * 0.93, wSide * 0.95, wUp * 0.95, wTop * 0.88),
+    hullSection(P, 71, 28, 34.5, wBot * 0.76, wSide * 0.82, wUp * 0.82, wTop * 0.7)
+  ];
+  pushLoft3(rings, base, roof);
+  addFace(rings[0].slice(), base);
+  pushLocalBox(P, 61, 68.5, 8, 29.5, -hw * 0.84, hw * 0.84, base, roof);
+
+  // усилительные рёбра по краям лобовой брони
+  for (const sd of [-1, 1]) {
+    pushBeam3(P, [43, 54.7, sd * wTop * 0.99], [70.5, 35.0, sd * wTop * 0.74], 1.25, 1.1, base, roof);
+  }
+  // люк механика-водителя со смотровой щелью на наклонном лбу
+  const glY = x => 54.5 - (x - 44) * (54.5 - 43) / (63 - 44);
+  const glP = (x, z) => P(x + 0.55, glY(x) + 0.85, z);
+  addFace([glP(49, -19), glP(56, -19), glP(56, -10), glP(49, -10)], dark);
+  addFace([glP(52, -17), glP(56, -17), glP(56, -12), glP(52, -12)], [16, 19, 15]);
+
+  // моторный отсек: настил, жалюзи и вентилятор
+  pushLocalBox(P, -half + 7, -34, 55.4, 57.3, -wTop * 0.58, wTop * 0.58, dark, roof);
+  for (const sd of [-1, 1]) {
+    for (let gx = -half + 15; gx <= -42; gx += 5.5) {
+      const g0 = Math.min(sd * wTop * 0.2, sd * wTop * 0.52), g1 = Math.max(sd * wTop * 0.2, sd * wTop * 0.52);
+      pushLocalBox(P, gx, gx + 2.7, 57.3, 57.9, g0, g1, [30, 32, 27], dark);
+    }
+  }
+  pushLoft3([
+    superRing(P, -half * 0.55, 56.8, 0, 7.2, 7.2, 14, 2, 0),
+    superRing(P, -half * 0.55, 58.3, 0, 6.2, 6.2, 14, 2, 0)
+  ], dark, roof);
+  for (const sd of [-1, 1]) {
+    const e0 = Math.min(sd * 14 - 3, sd * 14 + 3), e1 = Math.max(sd * 14 - 3, sd * 14 + 3);
+    pushLocalBox(P, -half - 0.5, -half + 4.5, 37, 45, e0, e1, dark, [28, 28, 24]);
+  }
+  for (const sd of [-1, 1]) {
+    const hz0 = sd * (hw + 1) - 1.8, hz1 = sd * (hw + 1) + 1.8;
+    pushLocalBox(P, half - 1, half + 3, 13, 18, Math.min(hz0, hz1), Math.max(hz0, hz1), dark, dark);
+    pushLocalBox(P, -half - 3, -half + 1, 14, 19, Math.min(hz0, hz1), Math.max(hz0, hz1), dark, dark);
+  }
+  pushBeam3(P, [-half + 13, 29, -(w + 4.3)], [half - 18, 29, -(w + 4.3)], 0.8, 0.8, dark, gun);
+
+  // 3. Башня: гигантская почти прямоугольная коробка с небольшими скосами
+  const xfT = 36, xbT = -35, zh = 26.5, bv = 5.2;
+  const tRing = (y, sc) => {
+    const fx = xfT * sc, bx = xbT * sc, zz = zh * sc, b = bv * sc;
+    return [
+      TP(fx, y, -zz + b), TP(fx, y, zz - b),
+      TP(fx - b, y, zz), TP(bx + b, y, zz),
+      TP(bx, y, zz - b), TP(bx, y, -zz + b),
+      TP(bx + b, y, -zz), TP(fx - b, y, -zz)
+    ];
+  };
+  pushLoft3([
+    tRing(55.0, 0.94), tRing(57.2, 1.0), tRing(82.7, 0.99), tRing(85.6, 0.93), tRing(86.8, 0.84)
+  ], base, roof);
+
+  for (const sd of [-1, 1]) {
+    for (const ry of [63.5, 71, 78.5]) {
+      pushBeam3(TP, [-22, ry, sd * (zh * 0.985 + 0.7)], [20, ry, sd * (zh * 0.985 + 0.7)], 0.75, 0.75, dark, roof);
+    }
+    for (const rx of [-21, 19]) {
+      for (const ry of [62, 77]) {
+        const rz0 = sd > 0 ? zh * 0.985 : -(zh * 0.985 + 1.2), rz1 = sd > 0 ? zh * 0.985 + 1.2 : -zh * 0.985;
+        pushLocalBox(TP, rx - 1.5, rx + 1.5, ry, ry + 3.5, rz0, rz1, dark, armor);
+      }
+    }
+    const hz0 = sd > 0 ? zh * 0.985 : -(zh * 0.985 + 1.1), hz1 = sd > 0 ? zh * 0.985 + 1.1 : -zh * 0.985;
+    pushLocalBox(TP, -27, -17, 67, 75, hz0, hz1, armor, dark);
+  }
+  // кормовой круглый люк башни
+  pushLoft3([
+    roundRingX(TP, -35.4, 72, 0, 7.6, 7.6, 16, 2),
+    roundRingX(TP, -36.6, 72, 0, 7.2, 7.2, 16, 2)
+  ], dark, armor);
+  pushLocalBox(TP, -37.1, -36.5, 71, 73, -1.3, 1.3, dark, dark);
+  // люки и командирская башенка на крыше
+  pushLoft3([
+    superRing(TP, -13, 86.2, -9, 5.7, 5.7, 14, 2, 0),
+    superRing(TP, -13, 88.1, -9, 5.2, 5.2, 14, 2, 0),
+    superRing(TP, -13, 89.4, -9, 3.5, 3.5, 14, 2, 0)
+  ], dark, roof);
+  pushLoft3([
+    superRing(TP, -12, 86.1, 10, 4.8, 4.8, 12, 2, 0),
+    superRing(TP, -12, 87.0, 10, 4.2, 4.2, 12, 2, 0)
+  ], armor, roof);
+  pushLocalBox(TP, 8, 19, 86.4, 87.2, 5, 15, dark, roof);
+  // две антенны на корме башни
+  for (const sd of [-1, 1]) {
+    const az = sd * 19;
+    pushLocalBox(TP, -29, -24, 85.9, 87.4, az - 1.6, az + 1.6, dark, armor);
+    pushBeam3(TP, [-26, 87, az], [-34, 117, az + sd * 4], 0.32, 0.32, dark, gun);
+    pushLocalBox(TP, -34.4, -33.6, 116, 117.4, az + sd * 4 - 0.5, az + sd * 4 + 0.5, gun, gun);
+  }
+
+  // 4. Огромная маска и орудия: 128-мм пушка и спаренная 75-мм
+  const gunY = 71.0, mX0 = 24;
+  const GP = gunElevTp(TP, mX0, gunY);
+  pushLoft3([
+    boxRingX(GP, 26, gunY, -1.2, 11.2, 15.4, 4.4),
+    boxRingX(GP, 32, gunY, -1.2, 10.2, 14.0, 3.8),
+    boxRingX(GP, 37.8, gunY, -1.2, 8.2, 11.2, 3.0)
+  ], dark, armor);
+  const muzzle = SH.gunStart + SH.gunLen - rec;
+  pushBarrelX(GP, 37, 50, gunY, 0, 5.4, gun, 12);
+  pushBarrelX(GP, 48, muzzle - 3, gunY, 0, 4.2, gun, 12);
+  pushBarrelX(GP, muzzle - 4, muzzle, gunY, 0, 4.8, gun, 12);
+  addFace(roundRingX(GP, muzzle + 0.15, gunY, 0, 2.6, 2.6, 12, 2), [17, 18, 15]);
+  pushBarrelX(GP, 37, 48, gunY + 0.2, -8.2, 2.7, dark, 10);
+  pushBarrelX(GP, 46, 70, gunY + 0.2, -8.2, 2.0, gun, 10);
+  addFace(roundRingX(GP, 70.1, gunY + 0.2, -8.2, 1.25, 1.25, 10, 2), [17, 18, 15]);
+}
+
 function buildMaus(P, TP, pal, rec) {
   const base = pal.base, roof = pal.roof, dark = pal.dark, gun = pal.gun, hw = 32;
   for (const sd of [-1, 1]) {
@@ -7775,7 +8325,7 @@ function drawFaces3(cam) {
     const lit = Math.abs(ndl);
     const skyLit = Math.max(0, ny);
     const rim = lit * lit * lit;
-    const k = 0.40 + 0.44 * lit + 0.20 * skyLit + 0.08 * rim;
+    const k = 0.34 + 0.48 * lit + 0.22 * skyLit + 0.11 * rim;
     const cs = [];
     let depth = 0, anyFront = false, ySum = 0;
     for (const p of f.pts) {
@@ -7954,30 +8504,262 @@ function pushBomber3(b) {
     const yy = y * cb - z * sb, zz = y * sb + z * cb;
     return [b.x + x * c - zz * s, b.alt + yy, b.y + x * s + zz * c];
   };
+  const id = b.type;
+  const M = AIRCRAFT_MODELS[id] || AIRCRAFT_MODELS.air_he111;
   const enemy = b.team === 'enemy';
-  const green = enemy ? [109, 94, 70] : [93, 107, 70], light = enemy ? [140, 124, 95] : [122, 136, 93], dark = [54, 63, 44], glass = [38, 62, 84], red = [190, 52, 42], grey = [112, 114, 106];
-  // фюзеляж, нос и кабина
-  pushLocalBox(P, -52, 50, -7, 9, -8, 8, green, light);
-  pushLocalBox(P, 50, 61, -5, 6, -5, 5, green, light);
-  pushLocalBox(P, 60, 65, -3, 4, -4, 4, glass, glass);
-  pushLocalBox(P, 19, 34, 9, 14, -5.5, 5.5, glass, glass);
+  const tint = enemy ? 0.84 : 1;
+  const sh = a => a.map(v => Math.min(255, Math.round(v * tint)));
+  const main = sh(M.colors.main), light = sh(M.colors.light), dark = sh(M.colors.dark), accent = M.colors.accent, glass = M.colors.glass;
+  const lerp = (a, b2, t) => a + (b2 - a) * t;
+  const propA = b.prop || 0;
+
+  // Кольцо двигателя/фюзеляжа вокруг оси X
+  const ringE = (x, yc, zc, r, n) => {
+    const pts = [], nn = n || 10;
+    for (let k = 0; k < nn; k++) {
+      const a = k / nn * TAU;
+      pts.push(P(x, yc + Math.cos(a) * r, zc + Math.sin(a) * r));
+    }
+    return pts;
+  };
+  // Гладкое сечение фюзеляжа (суперэллипс)
+  const fuseRing = (x, hw, top, bot) => {
+    const pts = [], n = 12, cy = (top + bot) / 2, ry = (top - bot) / 2;
+    for (let i = 0; i < n; i++) {
+      const a = i / n * TAU, ca = Math.cos(a), sa = Math.sin(a);
+      pts.push(P(x, cy + Math.sign(sa) * Math.pow(Math.abs(sa), 0.86) * ry, Math.sign(ca) * Math.pow(Math.abs(ca), 0.86) * hw));
+    }
+    return pts;
+  };
+  // Профиль крыла в плоскости X-Y на заданной координате Z
+  const airRing = (xf, xb, yc, th, z, k) => {
+    const ch = xf - xb, kk = k == null ? 1 : k;
+    return [
+      P(xf, yc, z), P(xf - ch * 0.06, yc + th * 0.36 * kk, z), P(xf - ch * 0.22, yc + th * 0.5 * kk, z),
+      P(xb + ch * 0.20, yc + th * 0.32 * kk, z), P(xb, yc + th * 0.05 * kk, z), P(xb, yc - th * 0.05 * kk, z),
+      P(xb + ch * 0.20, yc - th * 0.32 * kk, z), P(xf - ch * 0.22, yc - th * 0.5 * kk, z), P(xf - ch * 0.06, yc - th * 0.36 * kk, z)
+    ];
+  };
+  const gullAt = t => M.gull ? (t <= 0.5 ? lerp(M.gull[0], M.gull[1], t * 2) : lerp(M.gull[1], M.gull[2], (t - 0.5) * 2)) : 0;
+  const rootZ = M.bodyW * 0.64;
+  const wingAt = t => ({
+    f: lerp(M.wingFront, M.wingTipFront, t),
+    b: lerp(M.wingBack, M.wingTipBack, t),
+    y: M.wingY + gullAt(t),
+    th: lerp(M.wingT, M.wingT * 0.32, t),
+    z: rootZ + (M.span - rootZ) * t
+  });
+
+  // 1. Фюзеляж: плавные сечения от хвоста к носу
+  const midBack = M.tail + (M.nose - M.tail) * 0.48;
+  pushLoft3([
+    fuseRing(M.tail + 1, M.bodyW * 0.08, M.bodyTop * 0.12, M.bodyBottom * 0.12),
+    fuseRing(M.tail + 10, M.bodyW * 0.38, M.bodyTop * 0.50, M.bodyBottom * 0.50),
+    fuseRing(M.tail + 24, M.bodyW * 0.68, M.bodyTop * 0.78, M.bodyBottom * 0.78),
+    fuseRing(midBack, M.bodyW, M.bodyTop, M.bodyBottom),
+    fuseRing(M.nose - 34, M.bodyW * 0.98, M.bodyTop * 0.98, M.bodyBottom * 0.98),
+    fuseRing(M.nose - 12, M.bodyW * 0.80, M.bodyTop * 0.82, M.bodyBottom * 0.82),
+    fuseRing(M.nose, M.bodyW * 0.28, M.bodyTop * 0.40, M.bodyBottom * 0.42)
+  ], main, main);
+
+  // 2. Крылья с настоящим профилем, сужением и изломом (gull)
   for (const sd of [-1, 1]) {
-    const z0 = (a, b2) => Math.min(sd * a, sd * b2), z1 = (a, b2) => Math.max(sd * a, sd * b2);
-    // крылья
-    pushLocalBox(P, -18, 20, -2, 3, z0(8, 28), z1(8, 28), green, light);
-    pushLocalBox(P, -20, 12, -1.5, 2.5, z0(28, 48), z1(28, 48), green, light);
-    pushLocalBox(P, -24, 5, -1.2, 2, z0(48, 65), z1(48, 65), green, light);
-    // мотогондолы и винты
-    pushLocalBox(P, -8, 22, -6, 5, z0(17, 29), z1(17, 29), dark, green);
-    pushLocalBox(P, 22, 25, -1.8, 1.8, z0(21, 25), z1(21, 25), grey, grey);
-    // красные звёзды на крыльях
-    addFace([P(-8, 3.25, sd * 36 - 4), P(2, 3.25, sd * 36 - 4), P(2, 3.25, sd * 36 + 4), P(-8, 3.25, sd * 36 + 4)], red);
-    // хвостовое оперение
-    pushLocalBox(P, -52, -40, 4, 6.5, z0(6, 27), z1(6, 27), green, light);
+    const tSecs = [0, 0.38, 0.72, 0.94, 1];
+    const rings = tSecs.map(t => {
+      const w = wingAt(t);
+      return airRing(w.f, w.b, w.y, w.th, sd * w.z);
+    });
+    pushLoft3(rings, main, light);
+    // законцовка крыла: красный/зелёный навигационный огонь
+    const tip = wingAt(1);
+    addFace([P(tip.f - 2, tip.y + 0.4, sd * (tip.z + 0.35)), P(tip.b + 2, tip.y + 0.4, sd * (tip.z + 0.35)), P(tip.b + 2, tip.y - 0.2, sd * (tip.z + 0.35)), P(tip.f - 2, tip.y - 0.2, sd * (tip.z + 0.35))], sd > 0 ? [220, 48, 36] : [52, 208, 80], null, true);
+    // элероны/закрылки: тёмные швы по задней кромке
+    for (const [t0, t1] of [[0.08, 0.34], [0.42, 0.72]]) {
+      const w0 = wingAt(t0), w1 = wingAt(t1);
+      const za = Math.min(sd * w0.z, sd * w1.z), zb = Math.max(sd * w0.z, sd * w1.z);
+      pushLocalBox(P, w0.b + 0.8, w0.b + 2.2, w0.y - 0.45, w0.y + 0.45, za, zb, dark, dark);
+    }
+    // блик на передней кромке
+    const wA = wingAt(0.05), wB = wingAt(0.92);
+    addFace([P(wA.f + 0.3, wA.y + 0.25, sd * wA.z), P(wA.f - 2.4, wA.y + 0.65, sd * wA.z), P(wB.f - 1.2, wB.y + 0.4, sd * wB.z), P(wB.f + 0.2, wB.y + 0.2, sd * wB.z)], light, null, true);
+    // полосы узнавания (P-47)
+    if (M.stripes) {
+      for (const st of [0.58, 0.70]) {
+        const wa = wingAt(st), wb = wingAt(st + 0.055);
+        const za = Math.min(sd * wa.z, sd * wb.z), zb = Math.max(sd * wa.z, sd * wb.z);
+        pushLocalBox(P, Math.min(wa.b, wb.b) + 3, Math.max(wa.f, wb.f) - 2, Math.max(wa.y, wb.y) + 0.32, Math.max(wa.y, wb.y) + 0.6, za, zb, accent, accent);
+      }
+    }
+    // закрылки пикирования (SBD и Ju 87)
+    if (M.diveFlaps || id === 'air_ju87') {
+      const w0 = wingAt(0.18), w1 = wingAt(0.60);
+      const za = Math.min(sd * w0.z, sd * w1.z), zb = Math.max(sd * w0.z, sd * w1.z);
+      pushLocalBox(P, w0.b - 4, w0.b + 1, w0.y - 1.1, w0.y - 0.25, za, zb, dark, dark);
+      for (let g = 0; g < 4; g++) {
+        const zg = lerp(za, zb, (g + 0.5) / 4);
+        pushLocalBox(P, w0.b - 3.5, w0.b - 1.5, w0.y - 1.6, w0.y - 0.1, zg - 0.6, zg + 0.6, accent, accent);
+      }
+    }
   }
-  // киль и задняя турель
-  pushLocalBox(P, -56, -42, 6, 23, -1.5, 1.5, green, light);
-  pushLocalBox(P, -62, -56, 0, 4, -4, 4, dark, green);
+
+  // 3. Оперение: стабилизатор и кили с профилем
+  const tailY = M.bodyTop * 0.22;
+  for (const sd of [-1, 1]) {
+    const tailRings = [0, 0.55, 1].map(t => airRing(M.tailX1 - t * 2, M.tailX0, tailY, lerp(2.2, 1.1, t), sd * lerp(M.bodyW * 0.45, M.tailSpan, t)));
+    pushLoft3(tailRings, main, light);
+  }
+  const finZ = M.twinTail ? [-M.tailSpan * 0.58, M.tailSpan * 0.58] : [0];
+  for (const zf of finZ) {
+    const finRing = (y, cf, cb, th) => [
+      P(cf, y, zf), P(cf - 1.2, y, zf - th), P(cb + (cf - cb) * 0.3, y, zf - th * 0.35), P(cb, y, zf),
+      P(cb + (cf - cb) * 0.3, y, zf + th * 0.35), P(cf - 1.2, y, zf + th)
+    ];
+    const y0 = tailY, y1 = M.bodyTop * 0.35 + M.finH;
+    const fBase = M.finX1, bBase = M.finX0;
+    pushLoft3([
+      finRing(y0, fBase, bBase, M.twinTail ? 1.3 : 1.5),
+      finRing(lerp(y0, y1, 0.55), fBase - 3.2, bBase + 0.6, M.twinTail ? 1.1 : 1.3),
+      finRing(lerp(y0, y1, 0.92), fBase - 6.0, bBase + 2.6, M.twinTail ? 0.75 : 0.9),
+      finRing(y1, fBase - 7.2, bBase + 4.2, 0.35)
+    ], main, light);
+    // руль направления: тёмный шов
+    pushLocalBox(P, bBase + 1.6, bBase + 2.6, y0 + 2, lerp(y0, y1, 0.85), zf - 1.25, zf + 1.25, dark, dark);
+  }
+
+  // 4. Кабина: объёмный фонарь из суперэллипсов
+  const canBase = M.bodyTop - 1.2, canTop = M.bodyTop + M.cockpitH;
+  const canCY = (canBase + canTop) / 2, canHH = (canTop - canBase) / 2;
+  const cx0 = M.cockpitX0, cx1 = M.cockpitX1, cLen = cx1 - cx0, cW = M.cockpitW;
+  pushLoft3([
+    boxRingX(P, cx0, canCY, 0, canHH * 0.45, cW * 0.42, 1.0),
+    boxRingX(P, cx0 + cLen * 0.18, canCY, 0, canHH * 0.86, cW * 0.86, 1.5),
+    boxRingX(P, cx0 + cLen * 0.5, canCY + 0.25, 0, canHH, cW, 1.7),
+    boxRingX(P, cx1 - cLen * 0.2, canCY, 0, canHH * 0.82, cW * 0.82, 1.5),
+    boxRingX(P, cx1, canCY - 0.1, 0, canHH * 0.4, cW * 0.4, 0.9)
+  ], glass, glass);
+  for (const fx of [cx0 + cLen * 0.28, cx0 + cLen * 0.62]) {
+    pushLocalBox(P, fx - 0.55, fx + 0.55, canBase, canTop + 0.45, -cW * 0.9, cW * 0.9, dark, dark);
+  }
+  // остекление носа бомбардировщиков
+  if (['air_pe2', 'air_tu2', 'air_he111', 'air_sbd', 'air_b25'].includes(id)) {
+    const gx0 = cx1 - 1, gx1 = Math.max(gx0 + 8, M.nose - 2);
+    const gyTop = M.bodyTop * 0.62, gyBot = M.bodyBottom * 0.28;
+    const gcy = (gyTop + gyBot) / 2, ghh = (gyTop - gyBot) / 2;
+    const gr = [0, 0.35, 0.72, 1].map(t => {
+      const x = lerp(gx0, gx1, t);
+      const sc = t > 0.7 ? lerp(1, 0.42, (t - 0.7) / 0.3) : 1;
+      return boxRingX(P, x, gcy, 0, ghh * sc, M.bodyW * 0.62 * sc, 1.3 * sc);
+    });
+    pushLoft3(gr, glass, glass);
+    // переплёт остекления
+    for (const t of [0.3, 0.58, 0.8]) {
+      const x = lerp(gx0, gx1, t);
+      pushLocalBox(P, x - 0.45, x + 0.45, gyBot + 0.6, gyTop - 0.6, -M.bodyW * 0.64, M.bodyW * 0.64, dark, dark);
+    }
+  }
+
+  // 5. Силовая установка
+  if (M.engines && M.engines.length) {
+    // Двухмоторные: мотогондолы на крыльях, коки и винты
+    for (let ei = 0; ei < M.engines.length; ei++) {
+      const zc = M.engines[ei], yc = M.engineY, rw = M.engineW;
+      const x0 = M.engineX0, x1 = M.engineX1;
+      pushLoft3([
+        ringE(x0 - 4, yc, zc, rw * 0.32),
+        ringE(x0 + 1, yc, zc, rw * 0.68),
+        ringE(x0 + 9, yc, zc, rw * 0.96),
+        ringE(x1 - 6, yc, zc, rw),
+        ringE(x1, yc, zc, rw * 0.72)
+      ], main, light);
+      // передний обод капота
+      pushLoft3([ringE(x1, yc, zc, rw * 0.74), ringE(x1 + 2.2, yc, zc, rw * 0.68)], dark, dark);
+      // кок винта
+      pushLoft3([ringE(x1 + 2.2, yc, zc, rw * 0.30), ringE(x1 + 6, yc, zc, rw * 0.12), ringE(x1 + 9, yc, zc, 0.5)], accent, accent);
+      // лопасти
+      const pa = propA + ei * 1.1;
+      for (let k = 0; k < 3; k++) {
+        const a = pa + k * TAU / 3, tipY = yc + Math.cos(a) * rw * 1.38, tipZ = zc + Math.sin(a) * rw * 1.38;
+        pushBeam3(P, [x1 + 6.2, yc, zc], [x1 + 6.2, tipY, tipZ], 0.55, 0.78, dark, dark);
+      }
+      // выхлопной патрубок
+      pushLocalBox(P, x1 - 17, x1 - 8, yc + rw * 0.55, yc + rw * 0.8, zc + (zc > 0 ? rw * 0.78 : -rw * 0.98), zc + (zc > 0 ? rw * 0.98 : -rw * 0.78), dark, dark);
+    }
+  } else {
+    // Одномоторные: радиальный или рядный капот, кок и винт
+    const yc = 0;
+    if (M.noseStyle === 'radial') {
+      const rc = M.bodyW * 0.92;
+      pushLoft3([
+        ringE(M.nose - 13, yc, 0, rc * 0.70, 12),
+        ringE(M.nose - 7, yc, 0, rc, 12),
+        ringE(M.nose + 1, yc, 0, rc * 0.94, 12),
+        ringE(M.nose + 4, yc, 0, rc * 0.62, 12)
+      ], main, light);
+      // лобовая кольцевая решётка радиального двигателя
+      pushLoft3([ringE(M.nose + 4, yc, 0, rc * 0.64, 12), ringE(M.nose + 5, yc, 0, rc * 0.55, 12)], dark, dark);
+      for (let k = 0; k < 7; k++) {
+        const a = k / 7 * TAU;
+        pushLocalBox(P, M.nose + 4, M.nose + 5.5, yc + Math.cos(a) * rc * 0.56 - 0.9, yc + Math.cos(a) * rc * 0.56 + 0.9, Math.sin(a) * rc * 0.56 - 0.9, Math.sin(a) * rc * 0.56 + 0.9, dark, dark);
+      }
+      pushLoft3([ringE(M.nose + 5, yc, 0, rc * 0.27), ringE(M.nose + 9, yc, 0, rc * 0.11), ringE(M.nose + 12, yc, 0, 0.45)], accent, accent);
+      const pa = propA;
+      for (let k = 0; k < 3; k++) {
+        const a = pa + k * TAU / 3, tipY = yc + Math.cos(a) * rc * 1.38, tipZ = Math.sin(a) * rc * 1.38;
+        pushBeam3(P, [M.nose + 9.2, yc, 0], [M.nose + 9.2, tipY, tipZ], 0.58, 0.82, dark, dark);
+      }
+    } else {
+      const rc = M.bodyW * 0.56;
+      pushLoft3([
+        ringE(M.nose - 20, yc, 0, rc * 0.62, 10),
+        ringE(M.nose - 8, yc, 0, rc * 0.94, 10),
+        ringE(M.nose + 1, yc, 0, rc * 0.82, 10),
+        ringE(M.nose + 4, yc, 0, rc * 0.5, 10)
+      ], main, light);
+      pushLoft3([ringE(M.nose + 4, yc, 0, rc * 0.52), ringE(M.nose + 4.8, yc, 0, rc * 0.44)], dark, dark);
+      pushLoft3([ringE(M.nose + 4.8, yc, 0, rc * 0.25), ringE(M.nose + 8, yc, 0, rc * 0.10), ringE(M.nose + 11, yc, 0, 0.4)], accent, accent);
+      const pa = propA;
+      for (let k = 0; k < 3; k++) {
+        const a = pa + k * TAU / 3, tipY = yc + Math.cos(a) * rc * 1.52, tipZ = Math.sin(a) * rc * 1.52;
+        pushBeam3(P, [M.nose + 8.2, yc, 0], [M.nose + 8.2, tipY, tipZ], 0.55, 0.78, dark, dark);
+      }
+      // выхлопные патрубки по бортам
+      for (const sd of [-1, 1]) {
+        for (let k = 0; k < 4; k++) pushLocalBox(P, M.nose - 30 + k * 4.5, M.nose - 27.5 + k * 4.5, -0.8, 0.9, sd * (rc * 0.88), sd * (rc * 0.88 + 1.3), dark, dark);
+      }
+    }
+  }
+
+  // 6. Характерные детали
+  // Ju 87: неубирающиеся шасси в обтекателях («штаны»)
+  if (id === 'air_ju87') {
+    for (const sd of [-1, 1]) {
+      const zs = sd * (rootZ + (M.span - rootZ) * 0.46);
+      pushLoft3([
+        ringE(-4, -8.5, zs, 2.2, 8), ringE(4, -8.5, zs, 4.4, 8),
+        ringE(16, -9, zs, 3.6, 8), ringE(26, -9, zs, 1.2, 8)
+      ], main, dark);
+      pushRoadWheel(P, 13, -13.2, zs - 2.2, zs + 2.2, 5.1, [30, 30, 26], [74, 72, 60]);
+    }
+  }
+  // P-47: большой воздухозаборник под фюзеляжем
+  if (id === 'air_p47') {
+    pushLocalBox(P, M.nose - 46, M.nose - 20, M.bodyBottom - 3.4, M.bodyBottom + 0.4, -M.bodyW * 0.5, M.bodyW * 0.5, dark, main);
+    pushLoft3([boxRingX(P, M.nose - 20, M.bodyBottom - 1.5, 0, 1.9, M.bodyW * 0.5, 0.8), boxRingX(P, M.nose - 16, M.bodyBottom - 1.5, 0, 1.5, M.bodyW * 0.34, 0.6)], dark, dark);
+  }
+  // Турели бомбардировщиков: верхняя у B-25 и He 111, кормовая у бомбардировщиков
+  if (id === 'air_b25' || id === 'air_he111' || id === 'air_pe2' || id === 'air_tu2') {
+    const tx = M.cockpitX1 + 8;
+    pushLoft3([
+      superRing(P, tx, M.bodyTop - 1, 0, 3.4, 3.4, 10, 2.4, 0),
+      superRing(P, tx, M.bodyTop + 3.2, 0, 2.7, 2.7, 10, 2.2, 0)
+    ], glass, dark);
+    // кормовая пулемётная точка
+    pushLocalBox(P, M.tail + 1, M.tail + 7, -0.8, 2.2, -2.4, 2.4, glass, dark);
+  }
+  // Антенна / мачта на фюзеляже
+  if (id !== 'air_sbd') {
+    pushBeam3(P, [midBack - 4, M.bodyTop, 0], [midBack - 9, M.bodyTop + M.cockpitH + 4, 0], 0.4, 0.4, dark, dark);
+  }
 }
 function render3D() {
   const cam = getCam3();
@@ -7991,10 +8773,14 @@ function render3D() {
   const skyBottom = clamp(horizonY, 0, ch);
   if (skyBottom > 0) {
     const sky = ctx.createLinearGradient(0, 0, 0, Math.max(80, skyBottom));
-    sky.addColorStop(0, '#081326'); sky.addColorStop(0.24, '#1d3658');
-    sky.addColorStop(0.48, '#4c7088'); sky.addColorStop(0.70, '#93a39d');
-    sky.addColorStop(0.88, '#dbb98a'); sky.addColorStop(1, '#ffd9a0');
+    sky.addColorStop(0, '#050d1c'); sky.addColorStop(0.20, '#163154');
+    sky.addColorStop(0.44, '#456f90'); sky.addColorStop(0.68, '#90a8ab');
+    sky.addColorStop(0.86, '#dfb98a'); sky.addColorStop(1, '#ffd9a0');
     ctx.fillStyle = sky; ctx.fillRect(0, 0, cw, skyBottom + 1);
+    // Тёплое зарево у горизонта и холодная дымка в верхней части неба
+    const hazeSky = ctx.createLinearGradient(0, Math.max(0, skyBottom * 0.56), 0, skyBottom);
+    hazeSky.addColorStop(0, 'rgba(255,196,126,0)'); hazeSky.addColorStop(0.72, 'rgba(255,198,128,0.10)'); hazeSky.addColorStop(1, 'rgba(255,220,170,0.24)');
+    ctx.fillStyle = hazeSky; ctx.fillRect(0, skyBottom * 0.56, cw, skyBottom * 0.44 + 1);
     // звёзды в верхней части неба
     ctx.save();
     for (let i = 0; i < 46; i++) {
@@ -8007,19 +8793,25 @@ function render3D() {
       ctx.beginPath(); ctx.arc(sxp, syp, sr, 0, TAU); ctx.fill();
     }
     ctx.restore();
-    // облака: мягкие вытянутые пятна, слегка плывущие при повороте камеры
-    const span = cw + 560;
-    for (let i = 0; i < 8; i++) {
-      const x = ((i * 277 + 120 - cam.yaw * 190) % span + span) % span - 280;
-      const y = skyBottom * (0.10 + 0.105 * ((i * 37) % 6));
-      const rx = 120 + (i * 61) % 150, ry = 13 + (i * 17) % 12;
+    // облака: многослойные кучевые шапки с подсвеченным верхом и холодным низом
+    const span = cw + 620;
+    for (let i = 0; i < 10; i++) {
+      const x = ((i * 263 + 140 - cam.yaw * 210) % span + span) % span - 310;
+      const y = skyBottom * (0.09 + 0.098 * ((i * 37) % 6));
+      const rx = 130 + (i * 61) % 170, ry = 15 + (i * 17) % 14;
       const warm = clamp(y / Math.max(1, skyBottom), 0, 1);
-      const g2 = ctx.createRadialGradient(x, y, 2, x, y, rx);
-      g2.addColorStop(0, 'rgba(' + (216 + warm * 20 | 0) + ',' + (222 - warm * 4 | 0) + ',' + (220 - warm * 30 | 0) + ',0.24)');
-      g2.addColorStop(0.6, 'rgba(' + (216 + warm * 24 | 0) + ',' + (214 - warm * 8 | 0) + ',' + (204 - warm * 34 | 0) + ',0.09)');
-      g2.addColorStop(1, 'rgba(220,220,220,0)');
+      const g2 = ctx.createRadialGradient(x - rx * 0.25, y - ry * 0.4, 2, x, y, rx);
+      g2.addColorStop(0, 'rgba(' + (238 + warm * 14 | 0) + ',' + (232 - warm * 4 | 0) + ',' + (212 - warm * 26 | 0) + ',0.34)');
+      g2.addColorStop(0.55, 'rgba(' + (206 + warm * 26 | 0) + ',' + (208 - warm * 6 | 0) + ',' + (196 - warm * 30 | 0) + ',0.14)');
+      g2.addColorStop(1, 'rgba(190,206,214,0)');
       ctx.save(); ctx.translate(x, y); ctx.scale(1, ry / rx);
       ctx.fillStyle = g2; ctx.beginPath(); ctx.arc(0, 0, rx, 0, TAU); ctx.fill();
+      ctx.restore();
+      // нижняя тень облака
+      const sh = ctx.createRadialGradient(x + rx * 0.08, y + ry * 0.75, 1, x + rx * 0.08, y + ry * 0.75, rx * 0.8);
+      sh.addColorStop(0, 'rgba(12,28,44,0.16)'); sh.addColorStop(1, 'rgba(12,28,44,0)');
+      ctx.save(); ctx.translate(x + rx * 0.08, y + ry * 0.75); ctx.scale(1, 0.28);
+      ctx.fillStyle = sh; ctx.beginPath(); ctx.arc(0, 0, rx * 0.8, 0, TAU); ctx.fill();
       ctx.restore();
     }
     // солнце у горизонта в азимуте света: тёплое зарево и диск, приподнятый над линией горизонта
@@ -8390,17 +9182,6 @@ function render3D() {
   grade3.addColorStop(0, 'rgba(80,130,190,0.09)'); grade3.addColorStop(0.52, 'rgba(255,230,190,0.02)'); grade3.addColorStop(1, 'rgba(255,172,92,0.09)');
   ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = grade3; ctx.fillRect(0, 0, cw, ch);
   ctx.restore();
-  if (!render3D._grain) {
-    const gc = document.createElement('canvas'); gc.width = 96; gc.height = 96;
-    const gx2 = gc.getContext('2d'); const gd = gx2.createImageData(96, 96);
-    for (let i = 0; i < gd.data.length; i += 4) {
-      const v = (Math.random() * 255) | 0;
-      gd.data[i] = v; gd.data[i + 1] = v; gd.data[i + 2] = v; gd.data[i + 3] = 255;
-    }
-    gx2.putImageData(gd, 0, 0); render3D._grain = gc;
-  }
-  const grainPat = ctx.createPattern(render3D._grain, 'repeat');
-  if (grainPat) { ctx.save(); ctx.globalAlpha = 0.045; ctx.fillStyle = grainPat; ctx.fillRect(0, 0, cw, ch); ctx.restore(); }
   for (const t of G.texts) {
     const al = clamp(t.life / t.max, 0, 1);
     const q = proj3(cam, t.x, 100, t.y);
@@ -8453,6 +9234,7 @@ function drawPreview(cnv, type) {
 function drawAircraftPreview(cnv, id) {
   const spec = AIRCRAFT[id];
   if (!spec) return;
+  const M = AIRCRAFT_MODELS[id] || AIRCRAFT_MODELS.air_he111;
   const c = cnv.getContext('2d');
   const W = cnv.width, H = cnv.height;
   c.clearRect(0, 0, W, H);
@@ -8461,23 +9243,11 @@ function drawAircraftPreview(cnv, id) {
   c.fillStyle = gr; c.fillRect(0, 0, W, H);
   c.strokeStyle = 'rgba(255,255,255,0.08)'; c.lineWidth = 2;
   for (let i = 0; i < 4; i++) { c.beginPath(); c.ellipse(W * (0.2 + i * 0.22), H * (0.16 + 0.06 * (i % 2)), 90, 8, 0, 0, TAU); c.stroke(); }
-  const pal = spec.nation === 'СССР' ? ['#607a49', '#3f5333', '#9ab078'] : spec.nation === 'Германия' ? ['#737a80', '#4b5258', '#a9b1b8'] : ['#5d7760', '#3c503d', '#99b18f'];
-  c.save(); c.translate(W / 2, H / 2 + 12); c.rotate(-0.34); c.scale(1.62, 1.62);
-  c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(9, 15, 92, 20, 0, 0, TAU); c.fill();
-  c.fillStyle = pal[1];
-  c.beginPath(); c.moveTo(-7, -20); c.lineTo(-104, 10); c.lineTo(-92, 18); c.lineTo(-8, 2); c.closePath(); c.fill();
-  c.beginPath(); c.moveTo(7, -20); c.lineTo(104, 10); c.lineTo(92, 18); c.lineTo(8, 2); c.closePath(); c.fill();
-  c.fillStyle = pal[0];
-  c.beginPath(); c.moveTo(-5, 50); c.lineTo(-40, 62); c.lineTo(-36, 70); c.lineTo(-5, 60); c.closePath(); c.fill();
-  c.beginPath(); c.moveTo(5, 50); c.lineTo(40, 62); c.lineTo(36, 70); c.lineTo(5, 60); c.closePath(); c.fill();
-  const fg = c.createLinearGradient(0, -88, 0, 80);
-  fg.addColorStop(0, pal[2]); fg.addColorStop(0.5, pal[0]); fg.addColorStop(1, pal[1]);
-  c.fillStyle = fg;
-  c.beginPath(); c.moveTo(0, -88); c.quadraticCurveTo(10, -60, 10, -22); c.lineTo(8, 55); c.lineTo(4, 80); c.lineTo(-4, 80); c.lineTo(-8, 55); c.lineTo(-10, -22); c.quadraticCurveTo(-10, -60, 0, -88); c.closePath(); c.fill();
-  c.strokeStyle = 'rgba(12,18,12,0.8)'; c.lineWidth = 1.1; c.stroke();
-  c.fillStyle = 'rgba(255,255,255,0.22)'; c.beginPath(); c.moveTo(-2, -68); c.lineTo(2, -20); c.lineTo(1.5, 48); c.lineTo(-1.5, 48); c.lineTo(-2, -20); c.closePath(); c.fill();
-  c.fillStyle = '#a5d7ea'; c.beginPath(); c.ellipse(0, -31, 4.5, 12, 0, 0, TAU); c.fill(); c.strokeStyle = 'rgba(20,34,42,0.9)'; c.lineWidth = 1; c.stroke();
-  c.fillStyle = pal[1]; c.fillRect(-5, -5, 10, 22);
+  const len = Math.max(M.nose, -M.tail) + Math.max(M.nose, -M.tail);
+  const sc = Math.min(W / (M.span + 26), H / (len + 34));
+  c.save(); c.translate(W / 2, H / 2 + 4); c.rotate(-0.28); c.scale(sc, sc);
+  c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse((M.nose + M.tail) / 2, 12, len * 0.44, M.bodyW * 0.95, 0, 0, TAU); c.fill();
+  drawAircraftTop2D(c, id, false, 0);
   c.restore();
   const vg = c.createRadialGradient(W / 2, H / 2, H * 0.28, W / 2, H / 2, W * 0.62);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(6,10,8,0.55)');
