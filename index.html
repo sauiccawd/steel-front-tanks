@@ -491,6 +491,7 @@ const SCOPE_FOV = 15, SCOPE_MIN_PITCH = -0.42, SCOPE_MAX_PITCH = 1.5, SCOPE_ZOOM
 const GUN_PITCH_MIN = -0.14, GUN_PITCH_MAX = 0.38, GUN_PITCH_AA_MAX = 1.5, GUN_PITCH_PATRIOT_MAX = 1.0, GUN_PITCH_RATE = 0.95;
 function gunPitchLimits(t) {
   const spec = (t && t.spec) || {};
+  if (spec.infantry) return { min: -0.18, max: 0.28 };
   const max = spec.aa ? (t.type === 'patriot' ? GUN_PITCH_PATRIOT_MAX : GUN_PITCH_AA_MAX) : GUN_PITCH_MAX;
   return { min: GUN_PITCH_MIN, max };
 }
@@ -601,7 +602,7 @@ const YaPlatform = {
 };
 
 /* ================= Характеристики танков ================= */
-const TANK_ORDER = ['ms1', 't26', 'kv1', 'kv2', 't34', 't70', 'is2', 't44', 'is3', 'shilka', 'pz2', 'pz3', 'pz4', 'panther', 'tiger1', 'leopard', 'maus', 'tiger2', 'gepard', 'm3stuart', 'chaffee', 'm18', 'm4', 'm6', 'sherman', 'firefly', 'm26', 'patriot'];
+const TANK_ORDER = ['ms1', 'ptrd', 't26', 'kv1', 'kv2', 't34', 't70', 'is2', 't44', 'is3', 'shilka', 'pz2', 'pz3', 'pz4', 'panther', 'tiger1', 'leopard', 'maus', 'tiger2', 'gepard', 'm3stuart', 'chaffee', 'm18', 'm4', 'm6', 'sherman', 'firefly', 'm26', 'patriot'];
 // Самолёты: используются в режиме бомбардировщика. Ветка исследований отдельная от танков.
 const AIRCRAFT = {
   air_pe2: {
@@ -796,6 +797,16 @@ const TANKS = {
     radius: 32, light: true, base: '#5c6a48', camoA: '#4a5639', camoB: '#74835c', track: 10,
     desc: 'Первый серийный советский танк: крошечный и клёпаный, с 37-мм пушкой. Броня не держит почти ничего — спасают малый силуэт, укрытия и огонь в борт.',
     bars: { armor: 20, power: 28, rate: 74, speed: 52 }
+  },
+  ptrd: {
+    name: 'ПТРД-41', nation: 'СССР', cls: 'Пехота · расчёт ПТР',
+    hp: 300, speed: 112, accel: 420, hullTurn: 2.7, turretTurn: 2.6,
+    damage: 310, reload: 4.2, shellSpeed: 2500, range: 1050, spread: 0.009,
+    frontArmor: 1.15, sideArmor: 1.15, rearArmor: 1.15, ricochet: 0,
+    radius: 19, light: true, infantry: true, crew: 2,
+    base: '#5f6a47', camoA: '#4b5539', camoB: '#7c865c', track: 0,
+    desc: 'Два бойца с однозарядным 14,5-мм противотанковым ружьём ПТРД-41. Малозаметный расчёт бьёт издалека бронебойной пулей, пробивающей борта лёгких машин, но гибнет от любого осколочного попадания.',
+    bars: { armor: 10, power: 78, rate: 30, speed: 30 }
   },
   m3stuart: {
     name: 'М3 Стюарт', nation: 'США', cls: 'Лёгкий танк',
@@ -1015,6 +1026,7 @@ const SHAPES = {
   sherman:  { len: 104, wid: 72, trackW: 14, turretX: 2, turretR: 20, gunStart: 20, gunLen: 58, gunW: 5.0, brake: 0 },
   kv2:      { len: 128, wid: 86, trackW: 16, turretX: -2, turretR: 30, gunStart: 21, gunLen: 48, gunW: 9.2, brake: 0 },
   ms1:      { len: 76, wid: 46, trackW: 10, turretX: 4, turretR: 15, gunStart: 14, gunLen: 30, gunW: 3.4, brake: 0 },
+  ptrd:     { len: 34, wid: 20, trackW: 0, turretX: 0, turretR: 8, gunStart: 8, gunLen: 46, gunW: 2.4, brake: 1 },
   m3stuart: { len: 86, wid: 52, trackW: 11, turretX: 2, turretR: 16, gunStart: 16, gunLen: 40, gunW: 3.6, brake: 0 },
   pz2:      { len: 82, wid: 50, trackW: 11, turretX: 0, turretR: 15, gunStart: 14, gunLen: 44, gunW: 3.2, brake: 0 },
   is2:      { len: 118, wid: 78, trackW: 15, turretX: 2, turretR: 25, gunStart: 24, gunLen: 72, gunW: 6.2, brake: 1 },
@@ -1051,6 +1063,7 @@ const TIER_ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
 const RESEARCH = {
   ussr: [
     { id: 'ms1', tier: 1, cost: 0, parent: null },
+    { id: 'ptrd', tier: 2, cost: 900, parent: 'ms1' },
     { id: 't26', tier: 2, cost: 800, parent: 'ms1' },
     { id: 'kv1', tier: 2, cost: 1500, parent: 'ms1' },
     { id: 'kv2', tier: 2, cost: 1200, parent: 'ms1' },
@@ -1470,6 +1483,7 @@ const audio = {
   shot(type, vol) {
     if (type === 'kv2') { this.noise(0.72, 780, 0.72 * vol, 0.9); this.tone(82, 26, 0.52, 0.8 * vol, 'sine'); return; }
     if (type === 'pz2') { this.noise(0.2, 2100, 0.34 * vol, 0.9); this.tone(210, 80, 0.12, 0.28 * vol, 'triangle'); return; }
+    if (type === 'ptrd') { this.noise(0.22, 3400, 0.55 * vol, 1.2); this.tone(280, 75, 0.13, 0.34 * vol, 'square'); return; }
     const heavy = type === 'is3' || type === 'tiger2' || type === 'is2' || type === 'tiger1' || type === 'm26' || type === 'panther' || type === 'kv1' || type === 'leopard' || type === 'm6' || type === 'maus' || type === 'firefly' || type === 't44';
     this.noise(heavy ? 0.42 : 0.26, heavy ? 1100 : 1700, 0.5 * vol, 0.8);
     this.tone(heavy ? 130 : 170, 38, heavy ? 0.32 : 0.2, 0.55 * vol, 'sine');
@@ -1678,12 +1692,14 @@ function updateTankEngineVoice(enabled, quiet) {
   const p = G.player;
   let src = null, vol = 0, pitch = 1;
   if (playing) {
-    if (p && p.alive && p.team) { src = p; vol = quiet ? 0.12 : 0.72; }
-    else if (p) {
+    if (p && p.alive && p.team) {
+      // У пешего расчёта ПТРД своего двигателя нет — слышны только машины рядом
+      if (!p.spec.infantry) { src = p; vol = quiet ? 0.12 : 0.72; }
+    } else if (p) {
       // после гибели игрока камера идёт за живым союзником — за ним же и двигатель
       let best = null, bd = 1e9;
       for (const t of G.tanks) {
-        if (!t.alive || t.team !== p.team) continue;
+        if (!t.alive || t.team !== p.team || t.spec.infantry) continue;
         const d = Math.hypot(t.x - G.cam.x, t.y - G.cam.y);
         if (d < bd) { bd = d; best = t; }
       }
@@ -1692,7 +1708,7 @@ function updateTankEngineVoice(enabled, quiet) {
     // ближайший чужой/союзный танк в радиусе — лёгкий фоновый ровный шум
     let near = null, nd = 1e9;
     for (const t of G.tanks) {
-      if (!t.alive || t === src) continue;
+      if (!t.alive || t === src || t.spec.infantry) continue;
       const d = Math.hypot(t.x - G.cam.x, t.y - G.cam.y);
       if (d < nd) { nd = d; near = t; }
     }
@@ -2530,8 +2546,73 @@ function paintAA2D(c, type, s, spec, turretRel) {
   }
   c.restore();
 }
+// 2D-вид пешего расчёта ПТРД-41: два бойца в плащ-палатках, длинное ружьё на сошках
+function paintInfantry2D(c, type, turretRel, recoil, trackOff, mod, gunPitch) {
+  const stride = Math.sin((trackOff || 0) * 0.11);
+  const bob = Math.abs(Math.sin((trackOff || 0) * 0.055)) * 1.0;
+  const tunic = '#707d55', tunicDark = '#5b6846', helmet = '#444f37';
+  c.save();
+  c.scale(1.24, 1.24);
+  const soldier = (sx, sy, phase, tunicCol) => {
+    // ноги в шаге (вид сверху — позади корпуса)
+    c.fillStyle = '#454a35'; c.strokeStyle = '#181a12'; c.lineWidth = 1.2;
+    rr(c, sx - 12 - phase * 1.6, sy - 5.0, 9.5, 4.1, 1.6); c.fill(); c.stroke();
+    rr(c, sx - 12 + phase * 1.6, sy + 0.9, 9.5, 4.1, 1.6); c.fill(); c.stroke();
+    // корпус в плащ-палатке
+    c.fillStyle = tunicCol; c.strokeStyle = '#181a12'; c.lineWidth = 1.5;
+    rr(c, sx - 6.2, sy - 6.2 - bob * 0.4, 13, 12.4, 4.8); c.fill(); c.stroke();
+    // складка плащ-палатки и ремень
+    c.strokeStyle = 'rgba(25,30,20,0.55)'; c.lineWidth = 1.1;
+    c.beginPath(); c.moveTo(sx - 5.2, sy - 1.0); c.lineTo(sx + 4.2, sy - 1.0); c.stroke();
+    // руки к ружью
+    c.fillStyle = tunicCol; c.strokeStyle = '#181a12'; c.lineWidth = 1.1;
+    rr(c, sx + 2.4, sy - 5.7, 7.0, 3.6, 1.8); c.fill(); c.stroke();
+    rr(c, sx + 2.4, sy + 1.9, 7.0, 3.6, 1.8); c.fill(); c.stroke();
+    // лицо и каска
+    const hx = sx + 2.0, hy = sy - 0.6 - phase * 0.5;
+    c.fillStyle = '#c79b72'; c.strokeStyle = '#1b1a14'; c.lineWidth = 1.1;
+    rr(c, hx - 0.6, hy - 3.3, 5.2, 6.0, 2.4); c.fill(); c.stroke();
+    c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.arc(hx + 1.3, hy + 1.6, 5.9, 0, TAU); c.fill();
+    c.fillStyle = helmet; c.strokeStyle = '#14160f'; c.lineWidth = 1.4;
+    c.beginPath(); c.arc(hx, hy, 5.3, 0, TAU); c.fill(); c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,0.18)'; c.lineWidth = 1.3;
+    c.beginPath(); c.arc(hx - 1.3, hy - 1.3, 3.2, Math.PI * 1.05, Math.PI * 1.65); c.stroke();
+  };
+  // ящик с патронами у заряжающего
+  c.fillStyle = '#5a452c'; c.strokeStyle = '#1b1a12'; c.lineWidth = 1.2;
+  rr(c, -23, -12, 8, 5.5, 1.3); c.fill(); c.stroke();
+  c.fillStyle = '#9a7848'; c.fillRect(-22.2, -11.2, 6.4, 1.4);
+  // наводчик справа от ствола, заряжающий слева и чуть позади
+  soldier(-4.5, 7.2, stride, tunic);
+  soldier(-15.0, -7.2, -stride, tunicDark);
+  // ружьё ПТРД на сошках
+  c.save();
+  c.translate(-1.5, 1.2);
+  c.rotate(turretRel);
+  const rec = (recoil || 0) * 4.5;
+  c.fillStyle = '#5a4228'; c.strokeStyle = '#17140e'; c.lineWidth = 1.3;
+  rr(c, -20 - rec, -2.5, 19, 5.0, 1.5); c.fill(); c.stroke();
+  c.fillStyle = '#33362d'; rr(c, -3 - rec, -3.0, 17, 6.0, 1.4); c.fill();
+  c.strokeStyle = '#171a14'; c.lineWidth = 1.2; c.stroke();
+  c.fillStyle = '#4b4f43'; rr(c, 2 - rec, -1.6, 7, 3.2, 0.9); c.fill();
+  c.fillStyle = '#2a2d26'; rr(c, 12 - rec, -1.4, 35, 2.8, 0.9); c.fill();
+  c.fillStyle = 'rgba(255,255,255,0.16)'; c.fillRect(12 - rec, -1.3, 34, 0.9);
+  c.fillStyle = '#20231d'; rr(c, 45 - rec, -2.9, 6.5, 5.8, 1.3); c.fill();
+  c.fillStyle = '#0f110e'; c.fillRect(45.8 - rec, -2.0, 4.6, 4.0);
+  c.strokeStyle = '#33362d'; c.lineWidth = 2.0; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(27 - rec, 0); c.lineTo(19 - rec, 11); c.moveTo(27 - rec, 0); c.lineTo(19 - rec, -11); c.stroke();
+  c.strokeStyle = '#4a4e41'; c.lineWidth = 1.4;
+  c.beginPath(); c.moveTo(4 - rec, -2.8); c.lineTo(9.5 - rec, -5.9); c.stroke();
+  c.restore();
+  // плечо наводчика поверх приклада
+  c.fillStyle = tunic; c.strokeStyle = '#181a12'; c.lineWidth = 1.2;
+  rr(c, -8.5, 1.2, 9.5, 4.2, 2.0); c.fill(); c.stroke();
+  c.restore();
+}
+
 function paintTank(c, type, turretRel, recoil, trackOff, mod, gunPitch) {
   const s = SHAPES[type], spec = TANKS[type];
+  if (spec && spec.infantry) { paintInfantry2D(c, type, turretRel, recoil, trackOff, mod, gunPitch); return; }
   if (spec && spec.aa) { paintAA2D(c, type, s, spec, turretRel); return; }
   const hl = s.len / 2, hw = s.wid / 2, tw = s.trackW;
   const H = s.len / 2 - 4, Wd = hullWidth(type);
@@ -3508,6 +3589,12 @@ function physics(t, dt) {
   t.x = clamp(t.x, R + 12, WORLD - R - 12);
   t.y = clamp(t.y, R + 12, WORLD - R - 12);
   resolveObstacles(t);
+  if (spec.infantry) {
+    // пеший расчёт: кусты не давит, гусеничных следов не оставляет, но шагает в такт скорости
+    t.trackOffset += t.speed * dt * 1.4;
+    t.trackDist = 0;
+    return;
+  }
   // гусеницы мнут кусты
   if (G.bushes && G.bushes.length) {
     for (const b of G.bushes) {
@@ -3679,7 +3766,8 @@ function updateAI(t, dt) {
   if (t.reload <= 0 && los && d < spec.range && Math.abs(tErr) < 0.05 && ai.aimLock > 0.55) fire(t);
   // движение
   const angTo = Math.atan2(dy, dx);
-  const prefMin = spec.range * 0.42, prefMax = spec.range * ai.prefMul;
+  // Пеший расчёт ПТРД предпочитает держаться подальше и не лезть под гусеницы
+  const prefMin = spec.range * (spec.infantry ? 0.32 : 0.42), prefMax = spec.range * (spec.infantry ? 0.82 : ai.prefMul);
   let want, throttle = 1;
   if (d > prefMax || !los) {
     want = angTo + Math.sin(G.time * 0.35 + ai.seed) * 0.25;
@@ -3687,7 +3775,7 @@ function updateAI(t, dt) {
     want = angTo + Math.PI;
   } else {
     want = angTo + ai.circleDir * (Math.PI / 2) * 0.8;
-    throttle = 0.7;
+    throttle = spec.infantry ? 0.35 : 0.7;
   }
   const near = spec.radius + 34, far = spec.radius + 110;
   let chosen = null;
@@ -3749,7 +3837,7 @@ const SHELL_GRAVITY = 26;
 function fire(t) {
   if (t.reload > 0 || !t.alive) return;
   if (t.mod && t.mod.gun > 0) return; // орудие повреждено — стрелять нельзя до ремонта
-  const spec = t.spec, s = SHAPES[t.type];
+  const spec = t.spec, s = SHAPES[t.type], inf = !!spec.infantry;
   t.reload = spec.reload;
   t.recoil = 1;
   const spread = (Math.random() - 0.5) * 2 * spec.spread * (t.isPlayer || t.human ? 1 : 1.6);
@@ -3761,17 +3849,17 @@ function fire(t) {
   const mx = tx + Math.cos(a) * barrel;
   const my = ty + Math.sin(a) * barrel;
   const hSpeed = Math.max(40, spec.shellSpeed * cp);
-  const z0 = 46 + sp * s.gunLen * 0.22;
+  const z0 = inf ? 14 + sp * s.gunLen * 0.22 : 46 + sp * s.gunLen * 0.22;
   G.shells.push({
     x: mx, y: my, z: z0, vx: Math.cos(a) * hSpeed, vy: Math.sin(a) * hSpeed, vz: sp * spec.shellSpeed,
     speed: hSpeed, life: spec.range / spec.shellSpeed * 1.35,
-    team: t.team, owner: t, damage: spec.damage,
+    team: t.team, owner: t, damage: spec.damage, inf,
     color: t.team === 'enemy' ? '#ffab6b' : '#ffe08a', alive: true
   });
-  const size = 30 + s.gunLen * 0.16, vol = sfxVol(mx, my);
+  const size = inf ? 12 : 30 + s.gunLen * 0.16, vol = sfxVol(mx, my);
   shotFx(mx, my, a, size, t.type, t.isPlayer ? Math.max(0.7, vol) : vol);
   netPush({ k: 'shot', x: Math.round(mx), y: Math.round(my), a: Math.round(a * 100) / 100, z: Math.round(size), ty: t.type });
-  if (t.isPlayer) { G.stats.shots++; G.shake = Math.max(G.shake, t.type === 'kv2' ? 12 : t.type === 'maus' ? 10 : (t.type === 'is3' || t.type === 'tiger2' || t.type === 'is2' || t.type === 'tiger1' || t.type === 'm26' || t.type === 'panther' || t.type === 'kv1' || t.type === 'leopard' || t.type === 'm6' || t.type === 't44' || t.type === 'firefly') ? 8 : t.type === 'sherman' ? 4.5 : 3.2); }
+  if (t.isPlayer) { G.stats.shots++; G.shake = Math.max(G.shake, inf ? 1.2 : t.type === 'kv2' ? 12 : t.type === 'maus' ? 10 : (t.type === 'is3' || t.type === 'tiger2' || t.type === 'is2' || t.type === 'tiger1' || t.type === 'm26' || t.type === 'panther' || t.type === 'kv1' || t.type === 'leopard' || t.type === 'm6' || t.type === 't44' || t.type === 'firefly') ? 8 : t.type === 'sherman' ? 4.5 : 3.2); }
   else if (t.human === 'p2' && G.guestStats) G.guestStats.shots++;
 }
 
@@ -3794,8 +3882,9 @@ function updateShell(sh, dt) {
     for (const t of G.tanks) {
       if (!t.alive || t.team === sh.team) continue;
       const top = t.type === 'maus' || t.type === 'kv2' ? 86 : t.spec.aa ? 78 : 74;
-      if (sh.z > top) continue;
-      const rr2 = t.spec.radius + 4;
+      // По пешему расчёту снаряд проходит на уровне земли: пролетающая над ним траектория тоже задевает цель
+      if (!t.spec.infantry && sh.z > top) continue;
+      const rr2 = t.spec.radius + (t.spec.infantry ? 5 : 4);
       const dx = sh.x - t.x, dy = sh.y - t.y;
       if (dx * dx + dy * dy < rr2 * rr2) { hitTank(t, sh); sh.alive = false; break; }
     }
@@ -3874,8 +3963,8 @@ function hitTank(target, sh) {
   }
   audio.hit(sfxVol(sh.x, sh.y));
   if (target.hp <= 0) { killTank(target, owner); return; }
-  // Выбивание модулей: зависит от места попадания по корпусу
-  hitModuleRoll(target, sh);
+  // Выбивание модулей: зависит от места попадания по корпусу; у пехоты модулей нет
+  if (!target.spec.infantry) hitModuleRoll(target, sh);
 }
 
 /* ================= Модули танка ================= */
@@ -3886,7 +3975,7 @@ function turretRate(t) { return t.spec.turretTurn * (t.mod && t.mod.turret > 0 ?
 // Попадание может выбить узел: по углу точки удара относительно носа корпуса
 //   ±55°–122° — ходовая часть (гусеница), корма — двигатель, лоб с маской — орудие, самый нос — башня
 function hitModuleRoll(target, sh) {
-  const m = target.mod; if (!m || !target.alive) return;
+  const m = target.mod; if (!m || !target.alive || (target.spec && target.spec.infantry)) return;
   const cos = Math.cos(target.angle), sin = Math.sin(target.angle);
   const dx = sh.x - target.x, dy = sh.y - target.y;
   const fwd = dx * cos + dy * sin;   // вдоль корпуса: + вперёд, − назад
@@ -3976,10 +4065,20 @@ function killTank(victim, killer) {
   if (!victim.alive) return;
   victim.alive = false; victim.hp = 0;
   const spec = victim.spec;
-  explode(victim.x, victim.y, 1.25);
-  const w = { x: victim.x, y: victim.y, angle: victim.angle, turretRel: victim.turretAngle - victim.angle, type: victim.type, r: spec.radius, smokeT: 0 };
-  G.wrecks.push(w);
-  G.obstacles.push({ type: 'circle', kind: 'wreck', x: victim.x, y: victim.y, r: spec.radius * 0.86 });
+  if (spec.infantry) {
+    // Пеший расчёт не оставляет горящего остова и непроходимого завала — только дым и поднятую землю
+    for (let i = 0; i < 12; i++) {
+      const a = Math.random() * TAU, sp2 = rand(30, 150);
+      G.particles.push({ type: 'debris', x: victim.x + rand(-7, 7), y: victim.y + rand(-7, 7), vx: Math.cos(a) * sp2, vy: Math.sin(a) * sp2, life: rand(0.5, 1.0), max: 1.0, size: rand(3, 6), rot: Math.random() * TAU, vr: rand(-8, 8), drag: 2.0 });
+    }
+    for (let i = 0; i < 5; i++) G.particles.push({ type: 'smoke', x: victim.x + rand(-8, 8), y: victim.y + rand(-8, 8), vx: rand(-14, 14), vy: rand(-28, -8), life: rand(0.8, 1.5), max: 1.5, size: rand(8, 13), drag: 1.2 });
+    audio.hit(sfxVol(victim.x, victim.y) * 0.7);
+  } else {
+    explode(victim.x, victim.y, 1.25);
+    const w = { x: victim.x, y: victim.y, angle: victim.angle, turretRel: victim.turretAngle - victim.angle, type: victim.type, r: spec.radius, smokeT: 0 };
+    G.wrecks.push(w);
+    G.obstacles.push({ type: 'circle', kind: 'wreck', x: victim.x, y: victim.y, r: spec.radius * 0.86 });
+  }
   const alliesLeft = G.tanks.some(t => t.alive && t.team === 'ally');
   const enemiesLeft = G.tanks.some(t => t.alive && t.team === 'enemy');
   if (victim === G.player && !G.bomber) G.fireHeld = false;
@@ -4329,7 +4428,7 @@ function drawCrosshair() {
     ctx.fillStyle = gunOut ? '#ff9b7a' : '#ffe2a3'; ctx.fillText(tipTxt, 0, -46);
   }
   const gpDeg = Math.round((p.gunPitch || 0) * 57.2958);
-  const gpTxt = 'Ствол: ' + (gpDeg > 0 ? '+' : '') + gpDeg + '°';
+  const gpTxt = (p.spec.infantry ? 'Прицел ПТРД: ' : 'Ствол: ') + (gpDeg > 0 ? '+' : '') + gpDeg + '°';
   ctx.font = '700 12px "Segoe UI", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(gpTxt, 0, 46);
   ctx.fillStyle = '#d7e8bd'; ctx.fillText(gpTxt, 0, 46);
@@ -4475,11 +4574,12 @@ function render() {
   for (const sh of G.shells) {
     const len = Math.hypot(sh.vx, sh.vy) || 1;
     const ux = sh.vx / len, uy = sh.vy / len;
+    const k = sh.inf ? 0.42 : 1;
     ctx.lineCap = 'round';
-    ctx.globalAlpha = 0.35; ctx.lineWidth = 7; ctx.strokeStyle = sh.color;
-    ctx.beginPath(); ctx.moveTo(sh.x - ux * 26, sh.y - uy * 26); ctx.lineTo(sh.x, sh.y); ctx.stroke();
-    ctx.globalAlpha = 0.95; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(sh.x - ux * 34, sh.y - uy * 34); ctx.lineTo(sh.x, sh.y); ctx.stroke();
+    ctx.globalAlpha = 0.35; ctx.lineWidth = 7 * k; ctx.strokeStyle = sh.color;
+    ctx.beginPath(); ctx.moveTo(sh.x - ux * 26 * (sh.inf ? 0.6 : 1), sh.y - uy * 26 * (sh.inf ? 0.6 : 1)); ctx.lineTo(sh.x, sh.y); ctx.stroke();
+    ctx.globalAlpha = 0.95; ctx.lineWidth = 3 * k;
+    ctx.beginPath(); ctx.moveTo(sh.x - ux * 34 * (sh.inf ? 0.6 : 1), sh.y - uy * 34 * (sh.inf ? 0.6 : 1)); ctx.lineTo(sh.x, sh.y); ctx.stroke();
     ctx.globalAlpha = 1;
   }
   drawTracers2D(ctx);
@@ -4608,12 +4708,12 @@ function updateHud() {
   else if (mm.track > 0) rl = 'Гусеница слетела · ' + mm.track.toFixed(1) + ' с';
   else if (mm.engine > 0) rl = 'Двигатель подбит · ' + mm.engine.toFixed(1) + ' с';
   else if (mm.turret > 0) rl = 'Башня заклинена · ' + mm.turret.toFixed(1) + ' с';
-  else rl = 'Заряжено';
+  else rl = view.spec.infantry ? 'Патрон дослан' : 'Заряжено';
   if (rl !== hudCache.reload) {
     hudCache.reload = rl;
     const el = $('pc-reload');
     el.textContent = rl;
-    el.classList.toggle('waiting', rl !== 'Заряжено' && !spectating);
+    el.classList.toggle('waiting', rl !== 'Заряжено' && rl !== 'Патрон дослан' && !spectating);
   }
 }
 
@@ -4677,9 +4777,12 @@ function activateBattle() {
   stopQueue();
   $('netlost').classList.add('hidden');
   const hintEl = document.querySelector('.controls-hint');
+  const infPlayer = !!(TANKS[G.playerType] && TANKS[G.playerType].infantry);
   if (hintEl) hintEl.textContent = G.bomber
     ? 'W/S — скорость · A/D — курс · ЛКМ или Пробел — сброс бомбы · V — вид 2D/3D · Esc — пауза'
-    : 'WASD — движение · мышь — башня · колесо/R/F — ствол · ЛКМ — выстрел · V — вид 2D/3D · Shift — прицел · Esc — пауза';
+    : infPlayer
+      ? 'WASD — движение · мышь — наводка ружья · ЛКМ — выстрел из ПТРД · V — вид 2D/3D · Shift — прицел · Esc — пауза'
+      : 'WASD — движение · мышь — башня · колесо/R/F — ствол · ЛКМ — выстрел · V — вид 2D/3D · Shift — прицел · Esc — пауза';
   setState('battle');
   updateHud();
   lastT = performance.now();
@@ -7051,7 +7154,64 @@ function buildPatriotReal(P, TP, pal, rec) {
   }
 }
 
+// 3D-модель пешего расчёта ПТРД-41: наводчик и заряжающий (низкополигональные фигуры) и длинное ружьё на сошках
+function buildInfantryReal(P, TP, pal, rec) {
+  const dark = pal.dark, gun = pal.gun;
+  const skin = [208, 164, 126], boots = [42, 37, 29], belt = [52, 46, 34];
+  const wood = [112, 78, 42], woodDark = [82, 56, 30];
+  const uniformA = [108, 118, 78], uniformB = [88, 100, 67], uniformHi = [128, 136, 94];
+  const pants = [70, 78, 54];
+  const helmet = [70, 84, 54], helmetDark = [50, 62, 40];
+  const soldier = (px, pz, h, tunic, tunicLight, stance) => {
+    const SP = (x, y, z) => P(px + x, y, pz + z);
+    // ноги в шаге и сапоги
+    pushLocalBox(SP, -4.4 - stance, 2.6 - stance, 0, 9.2 * h, -3.9, -0.8, pants, pants);
+    pushLocalBox(SP, -2.2 + stance, 4.4 + stance, 0, 9.2 * h, 0.8, 3.9, pants, pants);
+    pushLocalBox(SP, -6.2 - stance, 2.8 - stance, 0, 3.0 * h, -4.0, -0.7, boots, boots);
+    pushLocalBox(SP, -4.0 + stance, 4.8 + stance, 0, 3.0 * h, 0.7, 4.0, boots, boots);
+    // округлый корпус в плащ-палатке: талия, грудь, плечи и ремень
+    pushPrism3(SP, 9.2 * h, 17.2 * h, 4.1, 4.5, 8, tunic, tunicLight);
+    pushPrism3(SP, 16.4 * h, 20.0 * h, 4.5, 5.1, 8, tunicLight, tunicLight);
+    pushPrism3(SP, 10.6 * h, 12.4 * h, 4.35, 4.78, 8, belt, belt);
+    pushLocalBox(SP, -4.2, -2.2, 11.2 * h, 15.2 * h, 4.3, 5.3, [92, 78, 52], [92, 78, 52]);
+    // шея, голова и каска по пропорциям ближе к человеческим
+    pushLocalBox(SP, -1.8, 2.0, 19.8 * h, 21.0 * h, -2.0, 2.0, skin, skin);
+    pushPrism3(SP, 20.6 * h, 24.2 * h, 2.75, 2.75, 8, skin, skin);
+    pushPrism3(SP, 23.3 * h, 25.1 * h, 3.85, 3.85, 10, helmetDark, helmet);
+    pushPrism3(SP, 25.1 * h, 26.4 * h, 2.95, 2.95, 10, helmet, helmet);
+    // смотровая щель каски
+    pushLocalBox(SP, 2.4 * h, 2.95 * h, 23.3 * h, 23.8 * h, -2.4, 2.4, [36, 38, 30], [36, 38, 30]);
+  };
+  // наводчик справа от ружья, заряжающий слева и позади с патронным ящиком
+  const GX = -5.2, GZ = 5.5, GH = 0.94, LX = -15.2, LZ = -6.4, LH = 0.82;
+  soldier(GX, GZ, GH, uniformA, uniformHi, 0.9);
+  soldier(LX, LZ, LH, uniformB, uniformA, -0.5);
+  pushPrism3((x, y, z) => P(x - 20.2, y, z - 7), 0, 6.6, 3.4, 4.2, 6, [92, 70, 42], [126, 98, 60]);
+  pushLocalBox(P, -23.2, -17.2, 6.6, 7.5, -11.0, -3.0, dark, dark);
+  // ружьё ПТРД-41 в системе прицеливания TP (плавно поднимается вместе со стволом)
+  const GP = gunElevTp(TP, -1.5, 15.2);
+  // приклад и деревянная накладка
+  pushLocalBox(GP, -20 - rec, -3 - rec, 13.2, 17.2, -1.6, 1.6, wood, wood);
+  pushLocalBox(GP, -4 - rec, 13 - rec, 13.9, 16.7, -1.7, 1.7, woodDark, wood);
+  // короб, затвор и рукоятка для переноски
+  pushLocalBox(GP, -5 - rec, 14 - rec, 13.2, 17.6, -1.8, 1.8, gun, dark);
+  pushLocalBox(GP, 0 - rec, 9 - rec, 17.0, 18.6, 1.2, 3.0, dark, dark);
+  pushLocalBox(GP, 2 - rec, 9 - rec, 17.6, 19.4, -0.9, 0.9, dark, dark);
+  // длинный ствол, дульный тормоз и его прорезь
+  pushBarrelX(GP, 13 - rec, 51 - rec, 15.2, 0, 1.25, gun, 8);
+  pushLocalBox(GP, 47 - rec, 53 - rec, 13.2, 17.2, -2.4, 2.4, dark, dark);
+  pushLocalBox(GP, 50.5 - rec, 52.8 - rec, 14.2, 16.2, -2.7, 2.7, [26, 27, 23], [26, 27, 23]);
+  // сошки
+  for (const sd of [-1, 1]) pushBeam3(GP, GP(27 - rec, 14.4, sd * 1.1), GP(22, 0, sd * 8.4), 0.8, 0.8, dark, dark);
+  // руки наводчика к оружию (плечи→приклад и цевьё) и заряжающего к ящику
+  pushBeam3(P, P(GX + 0.5, 17.6 * GH, GZ - 4.4), GP(8 - rec, 15.2, -1.5), 1.25, 1.25, uniformA, uniformA);
+  pushBeam3(P, P(GX + 0.6, 16.8 * GH, GZ - 3.2), GP(-1 - rec, 15.6, -1.9), 1.25, 1.25, uniformHi, uniformHi);
+  pushBeam3(P, P(LX + 0.8, 14.6 * LH, LZ + 3.6), P(LX + 3.2, 8.2, LZ + 0.4), 1.15, 1.15, uniformB, uniformB);
+  pushBeam3(P, P(LX + 0.8, 14.0 * LH, LZ - 3.8), P(LX - 1.8, 7.8, LZ - 0.6), 1.15, 1.15, uniformA, uniformA);
+}
+
 function buildRealTank(type, P, TP, pal, rec) {
+  if (TANKS[type] && TANKS[type].infantry) { buildInfantryReal(P, TP, pal, rec); return; }
   if (type === 'ms1') { buildMS1Real(P, TP, pal, rec); return; }
   if (type === 't34') { buildT34Real(P, TP, pal, rec); return; }
   if (type === 'kv2') { buildKV2Real(P, TP, pal, rec); return; }
@@ -9309,11 +9469,13 @@ function render3D() {
     const a = proj3(cam, sh.x, sz, sh.y);
     if (!a) continue;
     const sp = Math.hypot(sh.vx, sh.vy) || 1;
-    const b = proj3(cam, sh.x - sh.vx / sp * 36, sz - (sh.vz || 0) * 0.02, sh.y - sh.vy / sp * 36);
+    const tailLen = sh.inf ? 22 : 36;
+    const b = proj3(cam, sh.x - sh.vx / sp * tailLen, sz - (sh.vz || 0) * 0.02, sh.y - sh.vy / sp * tailLen);
+    const k = sh.inf ? 0.42 : 1;
     ctx.strokeStyle = sh.color;
-    ctx.globalAlpha = 0.42; ctx.lineWidth = Math.max(5, 9 * a.k);
+    ctx.globalAlpha = 0.42; ctx.lineWidth = Math.max(2.2, (sh.inf ? 5 : 9) * a.k);
     if (b) { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
-    ctx.globalAlpha = 0.95; ctx.lineWidth = Math.max(1.6, 2.6 * a.k); ctx.strokeStyle = '#fff6d8';
+    ctx.globalAlpha = 0.95; ctx.lineWidth = Math.max(1.1, 2.6 * a.k * k); ctx.strokeStyle = '#fff6d8';
     ctx.beginPath(); ctx.moveTo(a.x, a.y);
     if (b) ctx.lineTo(b.x, b.y); else ctx.lineTo(a.x, a.y - 2);
     ctx.stroke();
@@ -9426,7 +9588,7 @@ function render3D() {
   for (const t of G.tanks) {
     if (!t.alive) continue;
     if (scopeOn && t === G.player) continue;
-    const q = proj3(cam, t.x, 98, t.y);
+    const q = proj3(cam, t.x, t.spec.infantry ? 48 : 98, t.y);
     if (q) drawLabelScreen(q.x, q.y, t);
   }
 }
@@ -9448,12 +9610,13 @@ function drawPreview(cnv, type) {
   c.save();
   c.translate(W / 2, H / 2 + 8);
   c.rotate(-0.3);
-  const scale = Math.min(3.8, Math.max(1.5, 270 / SHAPES[type].len));
+  const inf = !!(TANKS[type] && TANKS[type].infantry);
+  const scale = inf ? Math.max(3.6, Math.min(5.2, 270 / SHAPES[type].len)) : Math.min(3.8, Math.max(1.5, 270 / SHAPES[type].len));
   c.scale(scale, scale);
-  c.fillStyle = 'rgba(0,0,0,0.4)'; c.beginPath(); c.ellipse(4, 7, 56, 44, 0, 0, TAU); c.fill();
+  c.fillStyle = 'rgba(0,0,0,0.4)'; c.beginPath(); c.ellipse(inf ? 5 : 4, 7, inf ? 38 : 56, inf ? 25 : 44, 0, 0, TAU); c.fill();
   c.strokeStyle = 'rgba(232,176,74,0.85)'; c.lineWidth = 1.4;
-  c.beginPath(); c.arc(0, 0, 57, 0, TAU); c.stroke();
-  paintTank(c, type, -0.34, 0.4, 0);
+  c.beginPath(); c.arc(0, 0, inf ? 34 : 57, 0, TAU); c.stroke();
+  paintTank(c, type, inf ? -0.12 : -0.34, 0.4, 0);
   c.restore();
   const vg = c.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.62);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(8,10,6,0.55)');
