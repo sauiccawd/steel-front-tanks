@@ -200,6 +200,9 @@ h1{text-shadow:0 3px 0 #000, 0 0 28px rgba(255,206,110,.24), 0 0 70px rgba(232,1
 .tank-card.selected{box-shadow:0 14px 36px rgba(0,0,0,.35), 0 0 26px rgba(232,176,74,.16), inset 0 0 0 1px rgba(232,176,74,.45)}
 .tank-preview{border-radius:2px; box-shadow:inset 0 0 30px rgba(0,0,0,.45)}
 .research-panel{box-shadow:0 16px 40px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.05)}
+.research-tabs-col{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.branch-tabs{background:rgba(0,0,0,.2)}
+.branch-tabs button.on{background:linear-gradient(180deg,var(--amber2),var(--amber));color:#1a1a10;box-shadow:0 0 14px rgba(232,176,74,.28)}
 .btn-primary{box-shadow:0 8px 22px rgba(232,176,74,.24), inset 0 1px 0 rgba(255,255,255,.55), inset 0 -2px 0 rgba(90,45,0,.35)}
 .btn-primary:hover{transform:translateY(-1px);box-shadow:0 10px 28px rgba(232,176,74,.38), inset 0 1px 0 rgba(255,255,255,.6)}
 .btn-ghost{border-radius:8px;background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.02));backdrop-filter:blur(6px);transition:all .18s ease}
@@ -298,10 +301,16 @@ h1{text-shadow:0 3px 0 #000, 0 0 28px rgba(255,206,110,.24), 0 0 70px rgba(232,1
           <div class="eyebrow">ветка исследований</div>
           <div class="rp-balance">Очки исследований: <b id="rp-value">0</b></div>
         </div>
-        <div class="nation-tabs" id="nation-tabs" role="tablist" aria-label="Нация"></div>
+        <div class="research-tabs-col">
+          <div class="nation-tabs branch-tabs" id="branch-tabs" role="tablist" aria-label="Тип техники">
+            <button type="button" id="btn-branch-tanks" data-branch="tanks" class="on">Танки</button>
+            <button type="button" id="btn-branch-aircraft" data-branch="aircraft">Самолёты</button>
+          </div>
+          <div class="nation-tabs" id="nation-tabs" role="tablist" aria-label="Нация"></div>
+        </div>
       </div>
       <div class="research-tree" id="research-tree"></div>
-      <div class="research-note">ОИ начисляются после боя: за победу, нанесённый урон, уничтоженные машины и точность. Открывайте танки по ступеням ветки выбранной нации — прогресс сохраняется в браузере.</div>
+      <div class="research-note">ОИ начисляются после боя: за победу, нанесённый урон, уничтоженные машины и точность. Открывайте танки и самолёты по ступеням ветки выбранной нации — прогресс сохраняется в браузере.</div>
     </section>
     <div class="tank-grid" id="tank-grid" role="group" aria-label="Выбор танка"></div>
     <div class="menu-foot">
@@ -586,6 +595,85 @@ const YaPlatform = {
 
 /* ================= Характеристики танков ================= */
 const TANK_ORDER = ['ms1', 't26', 'kv1', 'kv2', 't34', 't70', 'is2', 't44', 'is3', 'shilka', 'pz2', 'pz3', 'pz4', 'panther', 'tiger1', 'leopard', 'maus', 'tiger2', 'gepard', 'm3stuart', 'chaffee', 'm18', 'm4', 'm6', 'sherman', 'firefly', 'm26', 'patriot'];
+// Самолёты: используются в режиме бомбардировщика. Ветка исследований отдельная от танков.
+const AIRCRAFT = {
+  air_pe2: {
+    name: 'Пе-2', nation: 'СССР', cls: 'Бомбардировщик',
+    speed: 345, hp: 120, bombs: 12, reloadTime: 3.2,
+    desc: 'Фронтовой бомбардировщик. Ровный полёт, двенадцать бомб и хорошая живучесть для первого вылета.',
+    bars: { armor: 45, power: 80, rate: 55, speed: 60 }
+  },
+  air_il2: {
+    name: 'Ил-2', nation: 'СССР', cls: 'Штурмовик',
+    speed: 305, hp: 165, bombs: 10, reloadTime: 2.6,
+    desc: 'Бронированный штурмовик: меньше бомб, зато быстрее пополнение и выше прочность под огнём ЗСУ.',
+    bars: { armor: 90, power: 70, rate: 75, speed: 52 }
+  },
+  air_tu2: {
+    name: 'Ту-2', nation: 'СССР', cls: 'Фронтовой бомбардировщик',
+    speed: 390, hp: 155, bombs: 16, reloadTime: 3.4,
+    desc: 'Скоростной бомбардировщик с большим бомбоотсеком. Шестнадцать бомб накрывают целую колонну.',
+    bars: { armor: 60, power: 100, rate: 48, speed: 75 }
+  },
+  air_ju87: {
+    name: 'Юнкерс Ju 87', nation: 'Германия', cls: 'Пикирующий бомбардировщик',
+    speed: 290, hp: 115, bombs: 10, reloadTime: 3.0,
+    desc: 'Пикирующий бомбардировщик. Медленнее, но точный бомбовый удар и быстрый выход из атаки.',
+    bars: { armor: 45, power: 78, rate: 60, speed: 50 }
+  },
+  air_he111: {
+    name: 'Хейнкель He 111', nation: 'Германия', cls: 'Бомбардировщик',
+    speed: 350, hp: 150, bombs: 15, reloadTime: 3.3,
+    desc: 'Двухмоторный бомбардировщик с крупным бомбоотсеком и приличной скоростью для своего класса.',
+    bars: { armor: 65, power: 95, rate: 50, speed: 68 }
+  },
+  air_fw190: {
+    name: 'Фокке-Вульф Fw 190', nation: 'Германия', cls: 'Истребитель-бомбардировщик',
+    speed: 410, hp: 125, bombs: 9, reloadTime: 2.2,
+    desc: 'Быстрый истребитель-бомбардировщик: меньше бомб, зато высокая скорость и короткий цикл перезарядки.',
+    bars: { armor: 55, power: 72, rate: 88, speed: 85 }
+  },
+  air_sbd: {
+    name: 'Дуглас SBD', nation: 'США', cls: 'Пикирующий бомбардировщик',
+    speed: 320, hp: 120, bombs: 12, reloadTime: 3.0,
+    desc: 'Палубный пикирующий бомбардировщик. Универсальный самолёт с надёжным запасом бомб.',
+    bars: { armor: 50, power: 82, rate: 60, speed: 58 }
+  },
+  air_b25: {
+    name: 'B-25 Mitchell', nation: 'США', cls: 'Бомбардировщик',
+    speed: 360, hp: 160, bombs: 16, reloadTime: 3.3,
+    desc: 'Средний бомбардировщик с мощной оборонительной прочностью и большим бомбоотсеком.',
+    bars: { armor: 72, power: 100, rate: 48, speed: 70 }
+  },
+  air_p47: {
+    name: 'P-47 Thunderbolt', nation: 'США', cls: 'Истребитель-бомбардировщик',
+    speed: 405, hp: 135, bombs: 10, reloadTime: 2.3,
+    desc: 'Тяжёлый истребитель-бомбардировщик: высокая скорость, десять бомб и быстрая перезарядка.',
+    bars: { armor: 68, power: 78, rate: 85, speed: 82 }
+  }
+};
+const AIRCRAFT_ORDER = ['air_pe2', 'air_il2', 'air_tu2', 'air_ju87', 'air_he111', 'air_fw190', 'air_sbd', 'air_b25', 'air_p47'];
+const AIRCRAFT_RESEARCH = {
+  ussr: [
+    { id: 'air_pe2', tier: 1, cost: 0, parent: null },
+    { id: 'air_il2', tier: 2, cost: 1800, parent: 'air_pe2' },
+    { id: 'air_tu2', tier: 3, cost: 4200, parent: 'air_il2' }
+  ],
+  ger: [
+    { id: 'air_ju87', tier: 1, cost: 0, parent: null },
+    { id: 'air_he111', tier: 2, cost: 1900, parent: 'air_ju87' },
+    { id: 'air_fw190', tier: 3, cost: 4000, parent: 'air_he111' }
+  ],
+  usa: [
+    { id: 'air_sbd', tier: 1, cost: 0, parent: null },
+    { id: 'air_b25', tier: 2, cost: 1850, parent: 'air_sbd' },
+    { id: 'air_p47', tier: 3, cost: 3950, parent: 'air_b25' }
+  ]
+};
+const AIRNODE = {};
+for (const key of Object.keys(AIRCRAFT_RESEARCH)) {
+  for (const node of AIRCRAFT_RESEARCH[key]) { node.nation = key; AIRNODE[node.id] = node; }
+}
 const TANKS = {
   is3: {
     name: 'ИС-3', nation: 'СССР', cls: 'Тяжёлый танк',
@@ -925,9 +1013,12 @@ for (const n of NATIONS) {
 }
 const SAVE_KEY = 'steelFrontProgress_v1';
 let activeNation = 'ussr';
+let selectedAircraft = 'air_pe2';
+let activeBranch = 'tanks';
 function defaultProgress() {
   const unlocked = {};
   for (const n of NATIONS) for (const node of RESEARCH[n.key]) if (!node.parent) unlocked[node.id] = true;
+  for (const n of NATIONS) for (const node of AIRCRAFT_RESEARCH[n.key]) if (!node.parent) unlocked[node.id] = true;
   return { rp: 0, unlocked, battles: 0, earned: 0 };
 }
 let progress = defaultProgress();
@@ -946,9 +1037,12 @@ function loadProgress() {
       for (const id of Object.keys(data.unlocked)) if (data.unlocked[id] && NODE[id]) p.unlocked[id] = true;
     }
     for (const n of NATIONS) for (const node of RESEARCH[n.key]) if (!node.parent) p.unlocked[node.id] = true;
+    for (const n of NATIONS) for (const node of AIRCRAFT_RESEARCH[n.key]) if (!node.parent) p.unlocked[node.id] = true;
     progress = p;
     if (typeof data.nation === 'string' && RESEARCH[data.nation]) activeNation = data.nation;
     if (typeof data.selected === 'string' && NODE[data.selected] && p.unlocked[data.selected] && NODE[data.selected].nation === activeNation) selectedTank = data.selected;
+    if (typeof data.aircraft === 'string' && AIRNODE[data.aircraft] && p.unlocked[data.aircraft] && AIRNODE[data.aircraft].nation === activeNation) selectedAircraft = data.aircraft;
+    if (data.branch === 'aircraft' || data.branch === 'tanks') activeBranch = data.branch;
   } catch (e) {}
   // выбранный танк должен быть открыт и относиться к активной нации
   const sn = NODE[selectedTank];
@@ -956,12 +1050,17 @@ function loadProgress() {
     const open = (RESEARCH[activeNation] || []).find(n => progress.unlocked[n.id]);
     selectedTank = open ? open.id : firstUnlocked();
   }
+  const an = AIRNODE[selectedAircraft];
+  if (!progress.unlocked[selectedAircraft] || !an || an.nation !== activeNation) {
+    const openAir = (AIRCRAFT_RESEARCH[activeNation] || []).find(n => progress.unlocked[n.id]);
+    selectedAircraft = openAir ? openAir.id : firstUnlockedAircraft();
+  }
 }
 function saveProgress() {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       rp: progress.rp, unlocked: progress.unlocked, battles: progress.battles, earned: progress.earned,
-      selected: selectedTank, nation: activeNation
+      selected: selectedTank, nation: activeNation, aircraft: selectedAircraft, branch: activeBranch
     }));
   } catch (e) {}
 }
@@ -971,9 +1070,17 @@ function firstUnlocked(nation) {
   const n = list.find(x => progress.unlocked[x.id]);
   return n ? n.id : 'ms1';
 }
+function firstUnlockedAircraft(nation) {
+  const list = AIRCRAFT_RESEARCH[nation || activeNation] || [];
+  const n = list.find(x => progress.unlocked[x.id]);
+  return n ? n.id : 'air_pe2';
+}
 // Танк, который реально пойдёт в бой/лобби: выбранный открытый либо первый открытый активной нации
 function effectiveSelected() {
   return NODE[selectedTank] && progress.unlocked[selectedTank] ? selectedTank : firstUnlocked();
+}
+function effectiveSelectedAircraft() {
+  return AIRNODE[selectedAircraft] && progress.unlocked[selectedAircraft] ? selectedAircraft : firstUnlockedAircraft();
 }
 function researchTank(id) {
   const node = NODE[id];
@@ -983,16 +1090,43 @@ function researchTank(id) {
   progress.rp -= node.cost;
   progress.unlocked[id] = true;
   activeNation = node.nation;
+  activeBranch = 'tanks';
   selectedTank = id;
   saveProgress();
   syncMenuSelection();
   return true;
+}
+function researchAircraft(id) {
+  const node = AIRNODE[id];
+  if (!node || progress.unlocked[id]) return false;
+  if (node.parent && !progress.unlocked[node.parent]) return false;
+  if (progress.rp < node.cost) return false;
+  progress.rp -= node.cost;
+  progress.unlocked[id] = true;
+  activeNation = node.nation;
+  activeBranch = 'aircraft';
+  selectedAircraft = id;
+  saveProgress();
+  syncMenuSelection();
+  return true;
+}
+function setBranch(branch) {
+  if (branch !== 'tanks' && branch !== 'aircraft') return;
+  activeBranch = branch;
+  const sn = NODE[selectedTank];
+  if (!sn || sn.nation !== activeNation) selectedTank = firstUnlocked(activeNation);
+  const an = AIRNODE[selectedAircraft];
+  if (!an || an.nation !== activeNation) selectedAircraft = firstUnlockedAircraft(activeNation);
+  saveProgress();
+  syncMenuSelection();
 }
 function setNation(key) {
   if (!RESEARCH[key] || key === activeNation) return;
   activeNation = key;
   const sn = NODE[selectedTank];
   if (!sn || sn.nation !== key) selectedTank = firstUnlocked(key);
+  const an = AIRNODE[selectedAircraft];
+  if (!an || an.nation !== key) selectedAircraft = firstUnlockedAircraft(key);
   saveProgress();
   syncMenuSelection();
 }
@@ -1430,19 +1564,25 @@ function spawnTanks(g) {
 /* ================= Режим бомбардировщика ================= */
 const BOMBER_G = 980, BOMBER_ALT = 430, BOMBER_MAX_BOMBS = 12;
 let bomberZsuCycle = 0;
-function makeBomber() {
+function makeBomber(aircraftId) {
+  const id = AIRCRAFT[aircraftId] ? aircraftId : effectiveSelectedAircraft();
+  const spec = AIRCRAFT[id] || AIRCRAFT.air_pe2;
   return {
-    x: WORLD * 0.25, y: WORLD / 2, angle: 0, speed: 340, alt: BOMBER_ALT, bank: 0,
-    bombs: BOMBER_MAX_BOMBS, maxBombs: BOMBER_MAX_BOMBS, reload: 0, cooldown: 0, prop: 0,
-    alive: true, hp: 120, maxHp: 120
+    type: id, spec, name: spec.name,
+    x: WORLD * 0.25, y: WORLD / 2, angle: 0, speed: spec.speed, alt: BOMBER_ALT, bank: 0,
+    bombs: spec.bombs, maxBombs: spec.bombs, reload: 0, cooldown: 0, prop: 0,
+    reloadTime: spec.reloadTime || 3.2,
+    alive: true, hp: spec.hp, maxHp: spec.hp
   };
 }
 function startBomberBattle() {
   const tankId = TANKS[effectiveSelected()] ? effectiveSelected() : 'ms1';
+  const aircraftId = effectiveSelectedAircraft();
   closeChoice();
   audio.init();
   netClose(true);
   G = createBattle(tankId);
+  G.aircraftType = aircraftId;
   G.bg = buildBackground(G.seed);
   G.bgCtx = G.bg.getContext('2d');
   generateMap(G);
@@ -1465,7 +1605,7 @@ function startBomberBattle() {
     G.tanks[idx] = zsu;
     G.bomberZsu = zsu;
   }
-  G.bomber = makeBomber();
+  G.bomber = makeBomber(aircraftId);
   G.bombs = [];
   activateBattle();
 }
@@ -1530,7 +1670,8 @@ function updateBomber(dt) {
     if (keys.has('KeyS') || keys.has('ArrowDown')) th -= 1;
     if (keys.has('KeyA') || keys.has('ArrowLeft')) turn -= 1;
     if (keys.has('KeyD') || keys.has('ArrowRight')) turn += 1;
-    const targetSpeed = th > 0 ? 480 : th < 0 ? 220 : 345;
+    const baseSpeed = (b.spec && b.spec.speed) || 345;
+    const targetSpeed = th > 0 ? baseSpeed * 1.38 : th < 0 ? baseSpeed * 0.64 : baseSpeed;
     b.speed += (targetSpeed - b.speed) * Math.min(1, dt * 1.5);
     b.angle += turn * 1.3 * dt;
     b.bank += ((-turn * 0.38) - b.bank) * Math.min(1, dt * 3.2);
@@ -1542,7 +1683,7 @@ function updateBomber(dt) {
     b.cooldown = Math.max(0, b.cooldown - dt);
     if (b.bombs < b.maxBombs) {
       b.reload += dt;
-      if (b.reload >= 3.2) { b.reload = 0; b.bombs++; }
+      if (b.reload >= (b.reloadTime || 3.2)) { b.reload = 0; b.bombs++; }
     } else b.reload = 0;
     if ((G.fireHeld || keys.has('Space')) && b.cooldown <= 0 && b.bombs > 0) dropBomb(b);
   }
@@ -3794,11 +3935,14 @@ function updateHud() {
   if (sigE !== hudCache.enemies) { hudCache.enemies = sigE; renderPips($('pips-enemies'), enemies); }
   if (G.bomber) {
     const b = G.bomber;
-    const nameSig = 'bomber|Пе-2';
+    const bName = (b.spec && b.spec.name) || 'Пе-2';
+    const bCls = (b.spec && b.spec.cls) || 'Бомбардировщик';
+    const bReloadT = b.reloadTime || 3.2;
+    const nameSig = 'bomber|' + bName + '|' + bCls;
     if (nameSig !== hudCache.name) {
       hudCache.name = nameSig;
-      $('pc-name').textContent = 'Пе-2';
-      $('pc-class').textContent = 'Бомбардировщик';
+      $('pc-name').textContent = bName;
+      $('pc-class').textContent = bCls;
     }
     const bh = Math.ceil(b.hp == null ? 120 : b.hp), bmax = b.maxHp || 120;
     const hpSigB = 'b|' + b.bombs + '/' + b.maxBombs + '|' + Math.floor(b.reload * 10) + '|' + bh;
@@ -3811,8 +3955,8 @@ function updateHud() {
       $('pc-hp-text').textContent = 'Бомбы: ' + b.bombs + ' / ' + b.maxBombs + ' · Прочность ' + Math.max(0, bh) + '/' + bmax;
     }
     let rlB;
-    if (b.bombs <= 0) rlB = 'Перезарядка бомб · ' + Math.max(0, 3.2 - b.reload).toFixed(1) + ' с';
-    else if (b.bombs < b.maxBombs) rlB = 'Бомбы: ' + b.bombs + ' / ' + b.maxBombs + ' · пополнение ' + Math.max(0, 3.2 - b.reload).toFixed(1) + ' с';
+    if (b.bombs <= 0) rlB = 'Перезарядка бомб · ' + Math.max(0, bReloadT - b.reload).toFixed(1) + ' с';
+    else if (b.bombs < b.maxBombs) rlB = 'Бомбы: ' + b.bombs + ' / ' + b.maxBombs + ' · пополнение ' + Math.max(0, bReloadT - b.reload).toFixed(1) + ' с';
     else rlB = 'Готов к сбросу бомб';
     if (rlB !== hudCache.reload) {
       hudCache.reload = rlB;
@@ -8306,6 +8450,40 @@ function drawPreview(cnv, type) {
   c.fillStyle = vg; c.fillRect(0, 0, W, H);
 }
 
+function drawAircraftPreview(cnv, id) {
+  const spec = AIRCRAFT[id];
+  if (!spec) return;
+  const c = cnv.getContext('2d');
+  const W = cnv.width, H = cnv.height;
+  c.clearRect(0, 0, W, H);
+  const gr = c.createRadialGradient(W / 2, H / 2, 18, W / 2, H / 2, W * 0.62);
+  gr.addColorStop(0, 'rgba(66,98,120,0.72)'); gr.addColorStop(0.55, 'rgba(34,52,44,0.86)'); gr.addColorStop(1, 'rgba(12,18,14,0.96)');
+  c.fillStyle = gr; c.fillRect(0, 0, W, H);
+  c.strokeStyle = 'rgba(255,255,255,0.08)'; c.lineWidth = 2;
+  for (let i = 0; i < 4; i++) { c.beginPath(); c.ellipse(W * (0.2 + i * 0.22), H * (0.16 + 0.06 * (i % 2)), 90, 8, 0, 0, TAU); c.stroke(); }
+  const pal = spec.nation === 'СССР' ? ['#607a49', '#3f5333', '#9ab078'] : spec.nation === 'Германия' ? ['#737a80', '#4b5258', '#a9b1b8'] : ['#5d7760', '#3c503d', '#99b18f'];
+  c.save(); c.translate(W / 2, H / 2 + 12); c.rotate(-0.34); c.scale(1.62, 1.62);
+  c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(9, 15, 92, 20, 0, 0, TAU); c.fill();
+  c.fillStyle = pal[1];
+  c.beginPath(); c.moveTo(-7, -20); c.lineTo(-104, 10); c.lineTo(-92, 18); c.lineTo(-8, 2); c.closePath(); c.fill();
+  c.beginPath(); c.moveTo(7, -20); c.lineTo(104, 10); c.lineTo(92, 18); c.lineTo(8, 2); c.closePath(); c.fill();
+  c.fillStyle = pal[0];
+  c.beginPath(); c.moveTo(-5, 50); c.lineTo(-40, 62); c.lineTo(-36, 70); c.lineTo(-5, 60); c.closePath(); c.fill();
+  c.beginPath(); c.moveTo(5, 50); c.lineTo(40, 62); c.lineTo(36, 70); c.lineTo(5, 60); c.closePath(); c.fill();
+  const fg = c.createLinearGradient(0, -88, 0, 80);
+  fg.addColorStop(0, pal[2]); fg.addColorStop(0.5, pal[0]); fg.addColorStop(1, pal[1]);
+  c.fillStyle = fg;
+  c.beginPath(); c.moveTo(0, -88); c.quadraticCurveTo(10, -60, 10, -22); c.lineTo(8, 55); c.lineTo(4, 80); c.lineTo(-4, 80); c.lineTo(-8, 55); c.lineTo(-10, -22); c.quadraticCurveTo(-10, -60, 0, -88); c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(12,18,12,0.8)'; c.lineWidth = 1.1; c.stroke();
+  c.fillStyle = 'rgba(255,255,255,0.22)'; c.beginPath(); c.moveTo(-2, -68); c.lineTo(2, -20); c.lineTo(1.5, 48); c.lineTo(-1.5, 48); c.lineTo(-2, -20); c.closePath(); c.fill();
+  c.fillStyle = '#a5d7ea'; c.beginPath(); c.ellipse(0, -31, 4.5, 12, 0, 0, TAU); c.fill(); c.strokeStyle = 'rgba(20,34,42,0.9)'; c.lineWidth = 1; c.stroke();
+  c.fillStyle = pal[1]; c.fillRect(-5, -5, 10, 22);
+  c.restore();
+  const vg = c.createRadialGradient(W / 2, H / 2, H * 0.28, W / 2, H / 2, W * 0.62);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(6,10,8,0.55)');
+  c.fillStyle = vg; c.fillRect(0, 0, W, H);
+}
+
 function buildNationTabs() {
   const host = $('nation-tabs');
   if (!host) return;
@@ -8316,7 +8494,10 @@ function buildNationTabs() {
 function renderResearchTree() {
   const host = $('research-tree');
   if (!host) return;
-  const nodes = RESEARCH[activeNation] || [];
+  const air = activeBranch === 'aircraft';
+  const nodes = (air ? AIRCRAFT_RESEARCH : RESEARCH)[activeNation] || [];
+  const SPECS = air ? AIRCRAFT : TANKS;
+  const selId = air ? selectedAircraft : selectedTank;
   let maxT = 1;
   for (const nd of nodes) maxT = Math.max(maxT, nd.tier);
   let html = '';
@@ -8324,17 +8505,18 @@ function renderResearchTree() {
     html += '<div class="tree-tier" data-tier="' + t + '"><div class="tree-tier-title">Ступень ' + (TIER_ROMAN[t] || t) + '</div>';
     for (const nd of nodes) {
       if (nd.tier !== t) continue;
-      const sp = TANKS[nd.id];
+      const sp = SPECS[nd.id];
       const open = nodeUnlocked(nd.id);
       const parOpen = !nd.parent || nodeUnlocked(nd.parent);
-      const sel = selectedTank === nd.id;
+      const sel = selId === nd.id;
+      const parName = nd.parent && SPECS[nd.parent] ? SPECS[nd.parent].name : '';
       html += '<div class="tree-node ' + (open ? 'unlocked' : parOpen ? 'available' : 'blocked') + (sel ? ' selected' : '') + '" data-node="' + nd.id + '" role="button" tabindex="0">';
       html += '<div class="tn-name">' + sp.name + '</div><div class="tn-class">' + sp.cls + '</div>';
       if (open) {
         html += '<div class="tn-status">' + (sel ? 'Выбрана' : 'Открыта') + '</div>';
       } else if (!parOpen) {
-        html += '<div class="tn-parent">из «' + TANKS[nd.parent].name + '»</div>';
-        html += '<div class="tn-status blocked">Сначала откройте «' + TANKS[nd.parent].name + '»</div>';
+        html += '<div class="tn-parent">из «' + parName + '»</div>';
+        html += '<div class="tn-status blocked">Сначала откройте «' + parName + '»</div>';
       } else {
         const enough = progress.rp >= nd.cost;
         html += '<div class="tn-parent">Стоимость: ' + nd.cost + ' ОИ</div>';
@@ -8349,17 +8531,20 @@ function renderResearchTree() {
     const id = el.dataset.node;
     el.addEventListener('click', e => {
       if (e.target && e.target.closest && e.target.closest('.tn-research')) return;
-      selectTank(id);
+      if (activeBranch === 'aircraft') selectAircraft(id); else selectTank(id);
     });
     el.addEventListener('keydown', e => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
       if (e.target !== el) return;
       e.preventDefault();
-      selectTank(id);
+      if (activeBranch === 'aircraft') selectAircraft(id); else selectTank(id);
     });
   });
   host.querySelectorAll('.tn-research').forEach(btn => {
-    btn.addEventListener('click', e => { e.stopPropagation(); researchTank(btn.dataset.research); });
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      if (activeBranch === 'aircraft') researchAircraft(btn.dataset.research); else researchTank(btn.dataset.research);
+    });
   });
 }
 
@@ -8389,6 +8574,28 @@ function buildMenu() {
     grid.appendChild(card);
     drawPreview(card.querySelector('canvas'), id);
   }
+  for (const id of AIRCRAFT_ORDER) {
+    const spec = AIRCRAFT[id];
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'tank-card aircraft-card';
+    card.dataset.aircraft = id;
+    card.setAttribute('aria-pressed', 'false');
+    card.innerHTML =
+      '<span class="tc-badge">Выбран</span>' +
+      '<span class="tc-top"><span class="tc-name">' + spec.name + '</span><span class="tc-nation">' + spec.nation + '</span></span>' +
+      '<span class="tc-class">' + spec.cls + '</span>' +
+      '<span class="tc-status"></span>' +
+      '<canvas class="tank-preview" width="520" height="290" aria-hidden="true"></canvas>' +
+      '<span class="tc-desc">' + spec.desc + '</span>' +
+      '<span class="tc-stats">' +
+        statRow('Живучесть', spec.bars.armor) + statRow('Бомбы', spec.bars.power) +
+        statRow('Перезарядка', spec.bars.rate) + statRow('Скорость', spec.bars.speed) +
+      '</span>';
+    card.addEventListener('click', () => selectAircraft(id));
+    grid.appendChild(card);
+    drawAircraftPreview(card.querySelector('canvas'), id);
+  }
   syncMenuSelection();
 }
 
@@ -8400,12 +8607,21 @@ function syncMenuSelection() {
     b.classList.toggle('on', on);
     b.setAttribute('aria-selected', on ? 'true' : 'false');
   });
+  const bT = $('btn-branch-tanks'), bA = $('btn-branch-aircraft');
+  if (bT) { bT.classList.toggle('on', activeBranch === 'tanks'); bT.setAttribute('aria-selected', activeBranch === 'tanks' ? 'true' : 'false'); }
+  if (bA) { bA.classList.toggle('on', activeBranch === 'aircraft'); bA.setAttribute('aria-selected', activeBranch === 'aircraft' ? 'true' : 'false'); }
   document.querySelectorAll('.tank-card').forEach(c => {
-    const id = c.dataset.tank;
-    const spec = TANKS[id], node = NODE[id];
+    const isAir = c.dataset.aircraft != null;
+    const id = isAir ? c.dataset.aircraft : c.dataset.tank;
+    const specs = isAir ? AIRCRAFT : TANKS;
+    const nodes = isAir ? AIRNODE : NODE;
+    const sel = isAir ? selectedAircraft : selectedTank;
+    const spec = specs[id], node = nodes[id];
+    if (!spec || !node) return;
     const open = nodeUnlocked(id);
-    const on = id === selectedTank;
-    c.classList.toggle('hidden', NATION_KEYS[spec.nation] !== activeNation);
+    const on = id === sel;
+    const wrongBranch = (activeBranch === 'aircraft') !== isAir;
+    c.classList.toggle('hidden', wrongBranch || NATION_KEYS[spec.nation] !== activeNation);
     c.classList.toggle('locked', !open);
     c.classList.toggle('selected', on);
     c.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -8415,7 +8631,7 @@ function syncMenuSelection() {
     if (st) {
       if (open) { st.textContent = ''; st.className = 'tc-status'; }
       else if (node.parent && !nodeUnlocked(node.parent)) {
-        st.textContent = 'Нужно открыть «' + TANKS[node.parent].name + '»';
+        st.textContent = 'Нужно открыть «' + specs[node.parent].name + '»';
         st.className = 'tc-status blocked';
       } else if (progress.rp < node.cost) {
         st.textContent = 'Исследование: ' + node.cost + ' ОИ · не хватает ' + (node.cost - progress.rp);
@@ -8426,27 +8642,32 @@ function syncMenuSelection() {
       }
     }
   });
-  const selOpen = nodeUnlocked(selectedTank);
+  const branchAir = activeBranch === 'aircraft';
+  const selId = branchAir ? selectedAircraft : selectedTank;
+  const selSpec = branchAir ? AIRCRAFT[selId] : TANKS[selId];
+  const selNode = branchAir ? AIRNODE[selId] : NODE[selId];
+  const selOpen = selId ? nodeUnlocked(selId) : false;
   const startBtn = $('btn-start');
   if (startBtn) {
     startBtn.disabled = !selOpen;
-    startBtn.textContent = selOpen ? 'В бой на «' + TANKS[selectedTank].name + '»' : '«' + TANKS[selectedTank].name + '» не исследован';
+    if (selSpec) startBtn.textContent = selOpen ? (branchAir ? 'Вылет на «' + selSpec.name + '»' : 'В бой на «' + selSpec.name + '»') : '«' + selSpec.name + '» не исследован';
   }
+  const bbtn = $('btn-bomber');
+  if (bbtn) bbtn.classList.toggle('hidden', branchAir);
   const rbtn = $('btn-research');
   if (rbtn) {
-    const nd = NODE[selectedTank];
-    if (selOpen || !nd) rbtn.classList.add('hidden');
+    if (selOpen || !selNode || !selSpec) rbtn.classList.add('hidden');
     else {
       rbtn.classList.remove('hidden');
-      const parOpen = !nd.parent || nodeUnlocked(nd.parent);
+      const parOpen = !selNode.parent || nodeUnlocked(selNode.parent);
       if (!parOpen) {
-        rbtn.textContent = 'Сначала откройте «' + TANKS[nd.parent].name + '»';
+        rbtn.textContent = 'Сначала откройте «' + (branchAir ? AIRCRAFT[selNode.parent].name : TANKS[selNode.parent].name) + '»';
         rbtn.disabled = true;
-      } else if (progress.rp < nd.cost) {
-        rbtn.textContent = 'Исследовать «' + TANKS[selectedTank].name + '» · нужно ещё ' + (nd.cost - progress.rp) + ' ОИ';
+      } else if (progress.rp < selNode.cost) {
+        rbtn.textContent = 'Исследовать «' + selSpec.name + '» · нужно ещё ' + (selNode.cost - progress.rp) + ' ОИ';
         rbtn.disabled = true;
       } else {
-        rbtn.textContent = 'Исследовать «' + TANKS[selectedTank].name + '» · ' + nd.cost + ' ОИ';
+        rbtn.textContent = 'Исследовать «' + selSpec.name + '» · ' + selNode.cost + ' ОИ';
         rbtn.disabled = false;
       }
     }
@@ -8458,6 +8679,13 @@ function selectTank(id) {
   if (!TANKS[id]) return;
   if (G && (G.state === 'battle' || G.state === 'paused' || G.state === 'ending')) return;
   selectedTank = id;
+  saveProgress();
+  syncMenuSelection();
+}
+function selectAircraft(id) {
+  if (!AIRCRAFT[id]) return;
+  if (G && (G.state === 'battle' || G.state === 'paused' || G.state === 'ending')) return;
+  selectedAircraft = id;
   saveProgress();
   syncMenuSelection();
 }
@@ -8552,9 +8780,21 @@ canvas.addEventListener('wheel', e => {
 }, { passive: false });
 window.addEventListener('resize', resize);
 
-$('btn-start').addEventListener('click', () => openChoice());
+$('btn-branch-tanks').addEventListener('click', () => setBranch('tanks'));
+$('btn-branch-aircraft').addEventListener('click', () => setBranch('aircraft'));
+$('btn-start').addEventListener('click', () => {
+  if (activeBranch === 'aircraft') {
+    if (progress.unlocked[effectiveSelectedAircraft()]) startBomberBattle();
+    else syncMenuSelection();
+    return;
+  }
+  openChoice();
+});
 $('btn-bomber').addEventListener('click', () => startBomberBattle());
-$('btn-research').addEventListener('click', () => { if (selectedTank) researchTank(selectedTank); });
+$('btn-research').addEventListener('click', () => {
+  if (activeBranch === 'aircraft') { if (selectedAircraft) researchAircraft(selectedAircraft); }
+  else if (selectedTank) researchTank(selectedTank);
+});
 $('btn-resume').addEventListener('click', () => togglePause());
 $('btn-pause-menu').addEventListener('click', () => backToMenu());
 $('btn-again').addEventListener('click', () => {
@@ -8664,7 +8904,7 @@ window.__steelFront = {
   },
   // Ветки исследований: состояние прогресса и отладочные операции
   research: {
-    get state() { return { rp: progress.rp, unlocked: Object.keys(progress.unlocked), activeNation, selectedTank, battles: progress.battles, earned: progress.earned }; },
+    get state() { return { rp: progress.rp, unlocked: Object.keys(progress.unlocked), activeNation, selectedTank, selectedAircraft, activeBranch, battles: progress.battles, earned: progress.earned }; },
     addRp(n) { progress.rp = Math.max(0, progress.rp + Math.floor(+n || 0)); saveProgress(); syncMenuSelection(); return progress.rp; },
     research: researchTank,
     setNation,
