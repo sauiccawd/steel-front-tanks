@@ -1760,14 +1760,17 @@ function createBattle(playerType, seed) {
 function generateMap(g) {
   const rng = mulberry32((g.seed ^ 0x1234567) >>> 0);
   const obs = g.obstacles, bushes = g.bushes;
-  const cy = WORLD / 2;
+  // Для воздушных боёв карта больше: декор и препятствия распределяются по всей арене
+  const W = (g.airBattle && g.airWorld) ? g.airWorld : WORLD;
+  const areaK = Math.max(1, (W / WORLD) * (W / WORLD));
+  const cy = W / 2;
   const spawns = [
     { x: 330, y: cy - 300 }, { x: 330, y: cy }, { x: 330, y: cy + 300 },
-    { x: WORLD - 330, y: cy - 300 }, { x: WORLD - 330, y: cy }, { x: WORLD - 330, y: cy + 300 }
+    { x: W - 330, y: cy - 300 }, { x: W - 330, y: cy }, { x: W - 330, y: cy + 300 }
   ];
   const margin = 90;
   function rectFree(x, y, w, h, gap) {
-    if (x - w / 2 < margin || y - h / 2 < margin || x + w / 2 > WORLD - margin || y + h / 2 > WORLD - margin) return false;
+    if (x - w / 2 < margin || y - h / 2 < margin || x + w / 2 > W - margin || y + h / 2 > W - margin) return false;
     for (const sp of spawns) if (Math.hypot(x - sp.x, y - sp.y) < 380 + Math.max(w, h) / 2) return false;
     for (const o of obs) {
       const ow = o.type === 'rect' ? o.w : o.r * 2, oh = o.type === 'rect' ? o.h : o.r * 2;
@@ -1777,7 +1780,7 @@ function generateMap(g) {
     return true;
   }
   function circleFree(x, y, r, gap) {
-    if (x - r < margin || y - r < margin || x + r > WORLD - margin || y + r > WORLD - margin) return false;
+    if (x - r < margin || y - r < margin || x + r > W - margin || y + r > W - margin) return false;
     for (const sp of spawns) if (Math.hypot(x - sp.x, y - sp.y) < 380 + r) return false;
     for (const o of obs) {
       if (o.type === 'rect') { if (Math.abs(x - o.x) < o.w / 2 + r + gap && Math.abs(y - o.y) < o.h / 2 + r + gap) return false; }
@@ -1788,20 +1791,20 @@ function generateMap(g) {
   // Здания
   const kinds = ['brick', 'concrete', 'metal'];
   let placed = 0;
-  for (let i = 0; i < 700 && placed < 24; i++) {
+  for (let i = 0; i < Math.round(700 * areaK) && placed < Math.round(24 * areaK); i++) {
     const w = Math.round(90 + rng() * 120), h = Math.round(80 + rng() * 130);
-    const x = margin + w / 2 + rng() * (WORLD - 2 * margin - w);
-    const y = margin + h / 2 + rng() * (WORLD - 2 * margin - h);
+    const x = margin + w / 2 + rng() * (W - 2 * margin - w);
+    const y = margin + h / 2 + rng() * (W - 2 * margin - h);
     if (!rectFree(x, y, w, h, 105)) continue;
     obs.push({ type: 'rect', kind: kinds[Math.floor(rng() * kinds.length)], x, y, w, h });
     placed++;
   }
   // Камни
   placed = 0;
-  for (let i = 0; i < 500 && placed < 16; i++) {
+  for (let i = 0; i < Math.round(500 * areaK) && placed < Math.round(16 * areaK); i++) {
     const r = 26 + rng() * 22;
-    const x = margin + r + rng() * (WORLD - 2 * margin - 2 * r);
-    const y = margin + r + rng() * (WORLD - 2 * margin - 2 * r);
+    const x = margin + r + rng() * (W - 2 * margin - 2 * r);
+    const y = margin + r + rng() * (W - 2 * margin - 2 * r);
     if (!circleFree(x, y, r, 60)) continue;
     const pts = [], n = 7 + Math.floor(rng() * 3);
     for (let k = 0; k < n; k++) { const a = (k / n) * TAU, rr2 = r * (0.82 + rng() * 0.28); pts.push([Math.cos(a) * rr2, Math.sin(a) * rr2]); }
@@ -1810,20 +1813,20 @@ function generateMap(g) {
   }
   // Ящики
   placed = 0;
-  for (let i = 0; i < 600 && placed < 26; i++) {
+  for (let i = 0; i < Math.round(600 * areaK) && placed < Math.round(26 * areaK); i++) {
     const w = Math.round(34 + rng() * 14), h = Math.round(34 + rng() * 14);
-    const x = margin + w / 2 + rng() * (WORLD - 2 * margin - w);
-    const y = margin + h / 2 + rng() * (WORLD - 2 * margin - h);
+    const x = margin + w / 2 + rng() * (W - 2 * margin - w);
+    const y = margin + h / 2 + rng() * (W - 2 * margin - h);
     if (!rectFree(x, y, w, h, 40)) continue;
     obs.push({ type: 'rect', kind: 'crate', x, y, w, h });
     placed++;
   }
   // Кусты (не мешают движению)
   placed = 0;
-  for (let i = 0; i < 500 && placed < 30; i++) {
+  for (let i = 0; i < Math.round(500 * areaK) && placed < Math.round(30 * areaK); i++) {
     const r = 32 + rng() * 30;
-    const x = margin + r + rng() * (WORLD - 2 * margin - 2 * r);
-    const y = margin + r + rng() * (WORLD - 2 * margin - 2 * r);
+    const x = margin + r + rng() * (W - 2 * margin - 2 * r);
+    const y = margin + r + rng() * (W - 2 * margin - 2 * r);
     let ok = true;
     for (const sp of spawns) if (Math.hypot(x - sp.x, y - sp.y) < 260) { ok = false; break; }
     if (!ok) continue;
@@ -1842,8 +1845,8 @@ function generateMap(g) {
   // Декор земли для 3D-вида (детерминированно из seed, одинаково у хоста и гостя):
   // t=0 — пучок травы, t=1 — пятно грунта, t=2 — воронка
   const dec = [];
-  for (let i = 0; i < 130; i++) {
-    const x = 130 + rng() * (WORLD - 260), y = 130 + rng() * (WORLD - 260);
+  for (let i = 0; i < Math.round(130 * areaK); i++) {
+    const x = 130 + rng() * (W - 260), y = 130 + rng() * (W - 260);
     const r = rng();
     if (r < 0.6) dec.push({ t: 0, x, y, s: 0.7 + rng() * 0.9, a: rng() * Math.PI });
     else if (r < 0.84) dec.push({ t: 1, x, y, r: 26 + rng() * 46, a: rng() * 6 });
@@ -1945,7 +1948,8 @@ function startBomberBattle() {
 }
 
 /* ================= Режим «Воздушный бой» ================= */
-const AIR_ALT = 430, AIR_HIT_R = 28;
+const AIR_ALT = 430, AIR_HIT_R = 28, AIR_WORLD = WORLD * 2;
+function worldW() { return (G && G.airBattle && G.airWorld) ? G.airWorld : WORLD; }
 function airGunStats(type) {
   const spec = AIRCRAFT[type] || {};
   const heavy = spec.hp >= 150 || /Бомбардировщик|Штурмовик/.test(spec.cls || '');
@@ -1987,6 +1991,7 @@ function startAirBattle() {
   netClose(true);
   G = createBattle(tankId);
   G.airBattle = true;
+  G.airWorld = AIR_WORLD;
   G.aircraftType = aircraftId;
   G.bg = buildBackground(G.seed);
   G.bgCtx = G.bg.getContext('2d');
@@ -1997,19 +2002,19 @@ function startAirBattle() {
   G.bombs = [];
   G.airShots = [];
   G.airKills = 0;
-  const cy = WORLD / 2;
+  const W = AIR_WORLD, cy = W / 2;
   const b = makeBomber(aircraftId);
-  b.x = WORLD * 0.22; b.y = cy; b.angle = 0; b.speed = b.spec.speed; b.alt = AIR_ALT; b.baseAlt = AIR_ALT;
+  b.x = W * 0.22; b.y = cy; b.angle = 0; b.speed = b.spec.speed; b.alt = AIR_ALT; b.baseAlt = AIR_ALT;
   b.team = 'ally'; b.isPlayer = true; b.gunCd = 0; b.bank = 0; b.alive = true; b.hp = b.maxHp = b.spec.hp;
   G.bomber = b;
   const pick = pickAirBattleIds(aircraftId);
   let idx = 0;
   for (const id of pick.allies) {
-    G.planes.push(makeAirFighter(id, 'ally', WORLD * 0.19, cy + (idx === 0 ? -190 : 190), 405 + idx * 35, 0, idx++));
+    G.planes.push(makeAirFighter(id, 'ally', W * 0.19, cy + (idx === 0 ? -280 : 280), 405 + idx * 35, 0, idx++));
   }
   for (const id of pick.enemies) {
-    const off = (idx - 2) * 180 - 180;
-    G.planes.push(makeAirFighter(id, 'enemy', WORLD * 0.78, cy + off, 400 + ((idx - 2) % 3) * 25, Math.PI, idx++));
+    const off = (idx - 2) * 260 - 260;
+    G.planes.push(makeAirFighter(id, 'enemy', W * 0.78, cy + off, 400 + ((idx - 2) % 3) * 25, Math.PI, idx++));
   }
   G.airTotal = G.planes.filter(p => p.team === 'enemy').length;
   activateBattle();
@@ -2078,7 +2083,8 @@ function updateAirShots(dt) {
     sh.life -= dt;
     if (sh.life <= 0) { sh.alive = false; continue; }
     sh.x += sh.vx * dt; sh.y += sh.vy * dt;
-    if (sh.x < 0 || sh.x > WORLD || sh.y < 0 || sh.y > WORLD) { sh.alive = false; continue; }
+    const W = G.airWorld || WORLD;
+    if (sh.x < 0 || sh.x > W || sh.y < 0 || sh.y > W) { sh.alive = false; continue; }
     for (const p of all) {
       if (!p || p === sh.owner || p.alive === false || !p.team || p.team === sh.team) continue;
       const dx = sh.x - p.x, dy = sh.y - p.y;
@@ -2130,8 +2136,9 @@ function updateAirBattlePlanes(dt) {
     p.speed += (wantSpeed - p.speed) * Math.min(1, dt * 0.9);
     p.x += Math.cos(p.angle) * p.speed * dt;
     p.y += Math.sin(p.angle) * p.speed * dt;
-    if (p.x < 0) p.x += WORLD; else if (p.x >= WORLD) p.x -= WORLD;
-    if (p.y < 0) p.y += WORLD; else if (p.y >= WORLD) p.y -= WORLD;
+    const W = G.airWorld || WORLD;
+    if (p.x < 0) p.x += W; else if (p.x >= W) p.x -= W;
+    if (p.y < 0) p.y += W; else if (p.y >= W) p.y -= W;
     p.prop += dt * 32;
     p.alt = p.baseAlt + Math.sin(G.time * 0.55 + p.seed) * 14;
   }
@@ -2193,20 +2200,38 @@ function updateBomber(dt) {
   if (G.airBattle) {
     if (b.alive === false) return;
     if (G.state === 'battle') {
-      let th = 0, turn = 0;
+      let th = 0, keyTurn = 0;
       if (keys.has('KeyW') || keys.has('ArrowUp')) th += 1;
       if (keys.has('KeyS') || keys.has('ArrowDown')) th -= 1;
-      if (keys.has('KeyA') || keys.has('ArrowLeft')) turn -= 1;
-      if (keys.has('KeyD') || keys.has('ArrowRight')) turn += 1;
+      if (keys.has('KeyA') || keys.has('ArrowLeft')) keyTurn -= 1;
+      if (keys.has('KeyD') || keys.has('ArrowRight')) keyTurn += 1;
       const baseSpeed = (b.spec && b.spec.speed) || 345;
+      // Мышь — основной способ управления: в 2D самолёт летит в сторону курсора,
+      // в 3D отклонение курсора влево/вправо задаёт вираж.
+      const mx = (G.mouse.x || 0) - cw / 2, my = (G.mouse.y || 0) - ch / 2;
+      let turnRate = 0;
+      const maxTurn = 2.25;
+      if (view3D) {
+        const nx = clamp(mx / Math.max(140, cw * 0.3), -1, 1);
+        const dead = 0.07;
+        turnRate = Math.abs(nx) > dead ? Math.sign(nx) * (Math.abs(nx) - dead) / (1 - dead) * maxTurn : 0;
+      } else {
+        const md = Math.hypot(mx, my);
+        if (md > 26) {
+          const desired = Math.atan2(my, mx);
+          turnRate = clamp(angDiff(desired, b.angle) * 4.2, -maxTurn, maxTurn);
+        }
+      }
+      if (keyTurn) turnRate = clamp(turnRate + keyTurn * 1.15, -maxTurn, maxTurn);
       const targetSpeed = th > 0 ? baseSpeed * 1.25 : th < 0 ? baseSpeed * 0.68 : baseSpeed;
       b.speed += (targetSpeed - b.speed) * Math.min(1, dt * 1.8);
-      b.angle += turn * 1.65 * dt;
-      b.bank += ((-turn * 0.5) - b.bank) * Math.min(1, dt * 3.5);
+      b.angle += turnRate * dt;
+      b.bank += ((-clamp(turnRate * 0.26, -0.55, 0.55)) - b.bank) * Math.min(1, dt * 4);
       b.x += Math.cos(b.angle) * b.speed * dt;
       b.y += Math.sin(b.angle) * b.speed * dt;
-      if (b.x < 0) b.x += WORLD; else if (b.x >= WORLD) b.x -= WORLD;
-      if (b.y < 0) b.y += WORLD; else if (b.y >= WORLD) b.y -= WORLD;
+      const W = G.airWorld || WORLD;
+      if (b.x < 0) b.x += W; else if (b.x >= W) b.x -= W;
+      if (b.y < 0) b.y += W; else if (b.y >= W) b.y -= W;
       b.prop += dt * 34;
       b.alt = AIR_ALT + Math.sin(G.time * 0.6) * 8;
       b.gunCd = Math.max(0, (b.gunCd || 0) - dt);
@@ -4450,8 +4475,9 @@ function clampCamera() {
   if (!G) return;
   const z = viewZoom2D();
   const halfW = cw / (2 * z), halfH = ch / (2 * z);
-  G.cam.x = WORLD > 2 * halfW ? clamp(G.cam.x, halfW, WORLD - halfW) : WORLD / 2;
-  G.cam.y = WORLD > 2 * halfH ? clamp(G.cam.y, halfH, WORLD - halfH) : WORLD / 2;
+  const W = worldW();
+  G.cam.x = W > 2 * halfW ? clamp(G.cam.x, halfW, W - halfW) : W / 2;
+  G.cam.y = W > 2 * halfH ? clamp(G.cam.y, halfH, W - halfH) : W / 2;
 }
 
 function update(dt) {
@@ -4730,6 +4756,18 @@ function drawAirBattleSight() {
   for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.moveTo(d[0] * 18, d[1] * 18); ctx.lineTo(d[0] * 27, d[1] * 27); }
   ctx.stroke();
   ctx.fillStyle = 'rgba(255,224,138,0.9)'; ctx.beginPath(); ctx.arc(0, 0, 2.2, 0, TAU); ctx.fill();
+  ctx.restore();
+  // В 2D показываем маркер мыши-штурвала, если курсор достаточно далеко от центра
+  if (!view3D) {
+    const mx = G.mouse.x || 0, my = G.mouse.y || 0, md = Math.hypot(mx - cw / 2, my - ch / 2);
+    if (md > 26) {
+      ctx.save(); ctx.strokeStyle = 'rgba(255,224,138,0.55)'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(mx, my, 9, 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(mx - 13, my); ctx.lineTo(mx - 5, my); ctx.moveTo(mx + 5, my); ctx.lineTo(mx + 13, my); ctx.stroke();
+      ctx.restore();
+    }
+  }
+  ctx.save(); ctx.translate(sx, sy);
   let best = null, bd = 1e9;
   const gun = airGunStats(b.type);
   for (const p of G.planes || []) {
@@ -4859,7 +4897,7 @@ function drawCrosshair() {
 const mini = $('minimap'), mctx = mini.getContext('2d');
 function drawMinimap() {
   if (!G) return;
-  const S = mini.width, k = S / WORLD;
+  const S = mini.width, k = S / worldW();
   mctx.clearRect(0, 0, S, S);
   mctx.fillStyle = '#1a2114'; mctx.fillRect(0, 0, S, S);
   for (const o of G.obstacles) {
@@ -4983,8 +5021,17 @@ function render() {
   const vw = cw / z, vh = ch / z;
   const vx = G.cam.x - vw / 2 - 60, vy = G.cam.y - vh / 2 - 60, vw2 = vw + 120, vh2 = vh + 120;
   ctx.fillStyle = '#161b10'; ctx.fillRect(vx, vy, vw2, vh2);
-  const sx = clamp(vx, 0, WORLD), sy = clamp(vy, 0, WORLD), ex = clamp(vx + vw2, 0, WORLD), ey = clamp(vy + vh2, 0, WORLD);
-  if (ex > sx && ey > sy) ctx.drawImage(G.bg, sx, sy, ex - sx, ey - sy, sx, sy, ex - sx, ey - sy);
+  if (G.airBattle) {
+    // Большая арена воздушного боя: фон повторяется тайлами, чтобы покрыть всю увеличенную карту
+    const bgW = WORLD;
+    const bx0 = Math.floor(vx / bgW) * bgW, by0 = Math.floor(vy / bgW) * bgW;
+    for (let bx = bx0; bx < vx + vw2; bx += bgW) {
+      for (let by = by0; by < vy + vh2; by += bgW) ctx.drawImage(G.bg, 0, 0, bgW, bgW, bx, by, bgW, bgW);
+    }
+  } else {
+    const sx = clamp(vx, 0, WORLD), sy = clamp(vy, 0, WORLD), ex = clamp(vx + vw2, 0, WORLD), ey = clamp(vy + vh2, 0, WORLD);
+    if (ex > sx && ey > sy) ctx.drawImage(G.bg, sx, sy, ex - sx, ey - sy, sx, sy, ex - sx, ey - sy);
+  }
   for (const o of G.obstacles) {
     if (o.kind === 'wreck') continue;
     const hw2 = o.type === 'rect' ? o.w / 2 : o.r, hh2 = o.type === 'rect' ? o.h / 2 : o.r;
@@ -5253,7 +5300,7 @@ function activateBattle() {
     ? 'WASD — движение · мышь — наводка гранатомёта · ЛКМ — выстрел из «Панцерфауста» · V — вид 2D/3D · Shift — прицел · Esc — пауза'
     : 'WASD — движение · мышь — наводка ружья · ЛКМ — выстрел из ПТРД · V — вид 2D/3D · Shift — прицел · Esc — пауза';
   if (hintEl) hintEl.textContent = G.airBattle
-    ? 'W/S — скорость · A/D — вираж · ЛКМ или Пробел — огонь из пулемётов · V — вид 2D/3D · Esc — пауза'
+    ? 'Мышь — курс и вираж · W/S — скорость · A/D — доворот · ЛКМ или Пробел — огонь · V — вид 2D/3D · Esc — пауза'
     : G.bomber
       ? 'W/S — скорость · A/D — курс · ЛКМ или Пробел — сброс бомбы · V — вид 2D/3D · Esc — пауза'
       : infPlayer
