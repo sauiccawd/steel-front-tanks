@@ -362,27 +362,30 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:2px 6px;border
     </div>
 
     <div id="lobby-host" class="hidden">
-      <p class="lobby-hint">Шаг 1. Отправьте другу этот код приглашения (например, в мессенджере):</p>
-      <textarea id="offer-code" readonly rows="3" spellcheck="false" aria-label="Код приглашения"></textarea>
+      <p class="lobby-hint">Шаг 1. Передайте другу этот код комнаты (например, в мессенджере):</p>
+      <textarea id="offer-code" readonly rows="2" spellcheck="false" aria-label="Код комнаты"></textarea>
       <button id="btn-copy-offer" class="btn-ghost" type="button">Копировать код</button>
-      <p class="lobby-hint">Шаг 2. Вставьте ответ друга и нажмите «Подключить»:</p>
-      <textarea id="answer-code" rows="3" spellcheck="false" placeholder="Вставьте сюда код-ответ друга…" aria-label="Код-ответ друга"></textarea>
+      <p class="lobby-hint">Шаг 2. Друг вводит код комнаты у себя. Бой начнётся автоматически, когда он подключится.</p>
+      <div style="display:none" aria-hidden="true">
+        <textarea id="answer-code" rows="3" spellcheck="false" aria-label="Код-ответ друга"></textarea>
+        <button id="btn-connect" type="button">Подключить</button>
+      </div>
       <div class="lobby-actions">
-        <button id="btn-connect" class="btn-primary" type="button">Подключить</button>
         <button id="btn-host-cancel" class="btn-ghost" type="button">Отмена</button>
       </div>
       <div id="host-status" class="lobby-status"></div>
     </div>
 
     <div id="lobby-guest" class="hidden">
-      <p class="lobby-hint">Шаг 1. Вставьте код приглашения, который прислал друг:</p>
-      <textarea id="offer-in" rows="3" spellcheck="false" placeholder="Вставьте сюда код приглашения…" aria-label="Код приглашения друга"></textarea>
-      <button id="btn-make-answer" class="btn-ghost" type="button">Создать код-ответ</button>
-      <p class="lobby-hint">Шаг 2. Отправьте другу этот код-ответ:</p>
-      <textarea id="answer-out" readonly rows="3" spellcheck="false" aria-label="Код-ответ"></textarea>
-      <button id="btn-copy-answer" class="btn-ghost" type="button">Копировать код</button>
+      <p class="lobby-hint">Введите код комнаты, который прислал друг:</p>
+      <textarea id="offer-in" rows="2" spellcheck="false" placeholder="Например, ABC-123…" aria-label="Код комнаты друга"></textarea>
       <div class="lobby-actions">
+        <button id="btn-make-answer" class="btn-primary" type="button">Подключиться</button>
         <button id="btn-guest-cancel" class="btn-ghost" type="button">Отмена</button>
+      </div>
+      <div style="display:none" aria-hidden="true">
+        <textarea id="answer-out" readonly rows="3" spellcheck="false" aria-label="Код-ответ"></textarea>
+        <button id="btn-copy-answer" type="button">Копировать код</button>
       </div>
       <div id="guest-status" class="lobby-status"></div>
     </div>
@@ -4020,6 +4023,7 @@ function openLobby(preset) {
   lobbyMixed = preset === 'mixed';
   if (lobbyMixed) lobbyMode = 'team3';
   audio.init();
+  if (queueState) leaveQueue();
   netClose(true);
   $('lobby').classList.remove('hidden');
   $('lobby-tank').textContent = TANKS[effectiveSelected()].name;
@@ -4053,9 +4057,66 @@ function choicePlayers() {
   openQueue();
 }
 function lobbyCancel() {
-  netClose(true);
+  if (queueState) leaveQueue(); else netClose(true);
   lobbyStatus('choose', ''); lobbyStatus('host', ''); lobbyStatus('guest', '');
   showLobbyPanel('choose');
+}
+function makeRoomCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = '';
+  for (let i = 0; i < 6; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  return s.slice(0, 3) + '-' + s.slice(3);
+}
+function normalizeRoomCode(text) {
+  const s = String(text || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (s.length !== 6) return '';
+  return s.slice(0, 3) + '-' + s.slice(3);
+}
+function lobbyStartRoom(role, code) {
+  if (queueState) {
+    if (queueState.poll) clearInterval(queueState.poll);
+    queueRemoveSelf();
+    queueState = null;
+  }
+  netClose();
+  // id хоста начинается с 'a', гостя — с 'b': хост комнаты всегда создаёт offer
+  const id = (role === 'host' ? 'a' : 'b') + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const qs = {
+    id, joinedAt: Date.now(), phase: 'waiting', phaseAt: Date.now(), peerId: null, poll: null, busy: false,
+    closed: false, netReady: false, ws: null, posting: false, netRetry: null, peers: new Map(), netSignals: [],
+    lastHb: 0, stats: { sent: 0, recv: 0 }, room: true,
+    topic: 'steelFrontTanks_v1_room_' + code.replace(/[^A-Z0-9]/g, ''),
+    statusEl: role === 'host' ? 'host-status' : 'guest-status'
+  };
+  queueState = qs;
+  queueNetStart(qs);
+  qs.poll = setInterval(queuePoll, 250);
+  queuePoll();
+  return qs;
+}
+function lobbyHostStart() {
+  if (queueState) {
+    if (queueState.poll) clearInterval(queueState.poll);
+    queueRemoveSelf();
+    queueState = null;
+  }
+  netClose();
+  showLobbyPanel('host');
+  const code = makeRoomCode();
+  $('offer-code').value = code;
+  try { $('offer-code').focus(); $('offer-code').select(); } catch (e) {}
+  lobbyStatus('host', 'Код комнаты готов. Передайте его другу — подключение начнётся автоматически.');
+  lobbyStartRoom('host', code);
+}
+function lobbyGuestJoin() {
+  const code = normalizeRoomCode($('offer-in').value);
+  if (!code) {
+    lobbyStatus('guest', 'Введите код комнаты из 6 символов, например ABC-123.');
+    return;
+  }
+  $('offer-in').value = code;
+  lobbyStatus('guest', 'Подключаюсь к комнате ' + code + '…');
+  lobbyStartRoom('guest', code);
 }
 
 /* ---------- Онлайн-очередь: автоматический подбор игроков через интернет ---------- */
@@ -4068,14 +4129,15 @@ const QUEUE_NTFY_BASE = 'https://ntfy.adminforge.de';
 const QUEUE_NTFY_TOPIC = 'steelFrontTanks_v1_queue';
 const QUEUE_NTFY_STREAM = QUEUE_NTFY_BASE + '/' + QUEUE_NTFY_TOPIC + '/json';
 let queueState = null;
+function queueTopic(qs) { return (qs && qs.topic) || QUEUE_NTFY_TOPIC; }
 
 function queueNetStatus(text) {
   const el = $('queue-net');
   if (el) el.textContent = text;
 }
-function queuePostNet(obj) {
+function queuePostNet(obj, topic) {
   try {
-    fetch(QUEUE_NTFY_BASE + '/' + QUEUE_NTFY_TOPIC, {
+    fetch(QUEUE_NTFY_BASE + '/' + (topic || QUEUE_NTFY_TOPIC), {
       method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(obj), cache: 'no-store'
     }).catch(() => {});
   } catch (e) {}
@@ -4083,8 +4145,8 @@ function queuePostNet(obj) {
 function queuePublishHeartbeat(qs) {
   if (!qs || qs.closed || !qs.netReady || qs.posting) return;
   qs.posting = true;
-  const payload = JSON.stringify({ k: 'q', id: qs.id, tank: effectiveSelected(), mode: 'team3', ts: Date.now() });
-  fetch(QUEUE_NTFY_BASE + '/' + QUEUE_NTFY_TOPIC, {
+  const payload = JSON.stringify({ k: 'q', id: qs.id, tank: effectiveSelected(), mode: qs.topic ? lobbyMode : 'team3', ts: Date.now() });
+  fetch(QUEUE_NTFY_BASE + '/' + queueTopic(qs), {
     method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: payload, cache: 'no-store'
   }).then(r => {
     if (r && r.ok) { qs.lastHb = Date.now(); if (qs.stats) qs.stats.sent++; }
@@ -4106,9 +4168,9 @@ function queueSendSignal(msg) {
     const isNet = qs.netReady || qs.peerId;
     payload.sdp = isNet ? compactSdp(msg.sdp) : msg.sdp;
   }
-  queuePostNet(payload);
+  queuePostNet(payload, qs.topic);
   // В localStorage (запасной канал для вкладок одного браузера) кладём полный SDP с кандидатами.
-  if (!msg.cand) {
+  if (!qs.topic && !msg.cand) {
     try {
       localStorage.setItem(QUEUE_SIG + msg.to, JSON.stringify({ k: msg.kind, from: qs.id, to: msg.to, sdp: msg.sdp, ts: Date.now() }));
     } catch (e) {}
@@ -4156,7 +4218,7 @@ function queueNetStart(qs) {
     const ac = new AbortController();
     qs.abortController = ac;
     try {
-      const resp = await fetch(QUEUE_NTFY_STREAM, {
+      const resp = await fetch(QUEUE_NTFY_BASE + '/' + queueTopic(qs) + '/json', {
         method: 'GET', cache: 'no-store', signal: ac.signal, headers: { 'Accept': 'application/x-ndjson' }
       });
       if (!resp.ok || !resp.body) throw new Error('HTTP ' + resp.status);
@@ -4198,7 +4260,7 @@ function queueNetStop() {
 }
 function queueRemoveSelf() {
   if (!queueState) return;
-  if (queueState.netReady) queuePostNet({ k: 'bye', id: queueState.id, ts: Date.now() });
+  if (queueState.netReady) queuePostNet({ k: 'bye', id: queueState.id, ts: Date.now() }, queueState.topic);
   queueNetStop();
   try {
     localStorage.removeItem(QUEUE_KEY + queueState.id);
@@ -4208,6 +4270,18 @@ function queueRemoveSelf() {
 function queueSetStatus(text, phase) {
   const st = $('queue-status');
   if (st) st.textContent = text;
+  if (queueState && queueState.statusEl) {
+    const le = $(queueState.statusEl);
+    if (le) {
+      let msg = text;
+      if (queueState.room) {
+        if (phase === 'waiting') msg = 'Ожидание второго игрока по коду комнаты…';
+        else if (phase === 'matching') msg = 'Игрок найден! Подключение…';
+        else if (/Поиск нового игрока|Связь не установилась/i.test(text)) msg = 'Связь не установилась. Повторная попытка…';
+      }
+      le.textContent = msg;
+    }
+  }
   const slot = $('queue-slot-peer');
   if (slot) {
     const found = phase === 'matching';
@@ -4242,7 +4316,7 @@ function openQueue() {
   const q = $('queue');
   q.classList.remove('hidden');
   const id = 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  const qs = { id, joinedAt: Date.now(), phase: 'waiting', phaseAt: Date.now(), peerId: null, poll: null, busy: false, closed: false, netReady: false, ws: null, posting: false, netRetry: null, peers: new Map(), netSignals: [], lastHb: 0, stats: { sent: 0, recv: 0 } };
+  const qs = { id, joinedAt: Date.now(), phase: 'waiting', phaseAt: Date.now(), peerId: null, poll: null, busy: false, closed: false, netReady: false, ws: null, posting: false, netRetry: null, peers: new Map(), netSignals: [], lastHb: 0, stats: { sent: 0, recv: 0 }, topic: null, statusEl: null };
   queueState = qs;
   queueSetStatus('Вы в очереди. Ожидание игроков…', 'waiting');
   const timer = $('queue-timer');
@@ -4294,14 +4368,14 @@ function queuePoll() {
   const timer = $('queue-timer');
   if (timer) timer.textContent = fmtTime((now - qs.joinedAt) / 1000);
   // Заявляем о себе (heartbeat), чтобы другие вкладки видели игрока в очереди
-  try {
+  if (!qs.topic) try {
     localStorage.setItem(QUEUE_KEY + qs.id, JSON.stringify({ id: qs.id, ts: now, tank: effectiveSelected(), mode: 'team3' }));
   } catch (e) {}
   if (qs.netReady && now - (qs.lastHb || 0) > 1800) queuePublishHeartbeat(qs);
   if (G && G.state === 'battle' && G.net && G.net.online) { stopQueue(); return; }
   // Собираем живых участников очереди и чистим устаревшие заявки/сигналы
   const others = [];
-  try {
+  if (!qs.topic) try {
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i);
       if (!k) continue;
@@ -4380,7 +4454,7 @@ function queuePoll() {
       const ix = qs.netSignals.findIndex(s => s.kind === 'offer' && s.from === qs.peerId);
       if (ix >= 0) sig = qs.netSignals.splice(ix, 1)[0];
     }
-    if (!sig) try { const raw = localStorage.getItem(QUEUE_SIG + qs.id); if (raw) sig = JSON.parse(raw); } catch (e) {}
+    if (!sig && !qs.topic) try { const raw = localStorage.getItem(QUEUE_SIG + qs.id); if (raw) sig = JSON.parse(raw); } catch (e) {}
     if (sig && sig.kind === 'offer' && sig.from === qs.peerId) {
       queueSetPhase(qs, 'answering'); qs.busy = true;
       try { localStorage.removeItem(QUEUE_SIG + qs.id); } catch (e) {}
@@ -4398,7 +4472,7 @@ function queuePoll() {
       const ix = qs.netSignals.findIndex(s => s.kind === 'answer' && s.from === qs.peerId);
       if (ix >= 0) sig = qs.netSignals.splice(ix, 1)[0];
     }
-    if (!sig) try { const raw = localStorage.getItem(QUEUE_SIG + qs.id); if (raw) sig = JSON.parse(raw); } catch (e) {}
+    if (!sig && !qs.topic) try { const raw = localStorage.getItem(QUEUE_SIG + qs.id); if (raw) sig = JSON.parse(raw); } catch (e) {}
     if (sig && sig.kind === 'answer' && sig.from === qs.peerId) {
       queueSetPhase(qs, 'connecting');
       try { localStorage.removeItem(QUEUE_SIG + qs.id); } catch (e) {}
@@ -8329,12 +8403,12 @@ $('btn-choice-bots').addEventListener('click', () => choiceBots());
 $('btn-choice-players').addEventListener('click', () => choicePlayers());
 $('btn-choice-back').addEventListener('click', () => closeChoice());
 $('btn-lobby-back').addEventListener('click', () => { netClose(); closeLobby(); });
-$('btn-host').addEventListener('click', () => { hostCreate(); });
-$('btn-join').addEventListener('click', () => { netClose(); showLobbyPanel('guest'); lobbyStatus('guest', 'Вставьте код приглашения и нажмите «Создать код-ответ».'); lobbyStatus('choose', ''); });
+$('btn-host').addEventListener('click', () => { lobbyHostStart(); });
+$('btn-join').addEventListener('click', () => { if (queueState) leaveQueue(); netClose(); showLobbyPanel('guest'); $('offer-in').value = ''; lobbyStatus('guest', 'Введите код комнаты и нажмите «Подключиться».'); lobbyStatus('choose', ''); });
 $('btn-copy-offer').addEventListener('click', () => copyFrom($('offer-code'), $('btn-copy-offer')));
 $('btn-connect').addEventListener('click', () => { hostConnect(); });
 $('btn-host-cancel').addEventListener('click', () => lobbyCancel());
-$('btn-make-answer').addEventListener('click', () => { guestMakeAnswer(); });
+$('btn-make-answer').addEventListener('click', () => { lobbyGuestJoin(); });
 $('btn-copy-answer').addEventListener('click', () => copyFrom($('answer-out'), $('btn-copy-answer')));
 $('btn-guest-cancel').addEventListener('click', () => lobbyCancel());
 $('btn-netlost-menu').addEventListener('click', () => backToMenu());
