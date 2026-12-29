@@ -336,7 +336,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:2px 6px;border
       <button id="btn-queue-cancel" class="btn-ghost" type="button">Выйти из очереди</button>
       <button id="btn-queue-code" class="btn-ghost" type="button">Пригласить по коду</button>
     </div>
-    <div class="queue-note">Очередь ищет игроков в других вкладках и окнах этой игры в вашем браузере. Для друга на другом устройстве нажмите «Пригласить по коду».</div>
+    <div class="queue-note" id="queue-net">Подключение к интернет-очереди… Игроки с других компьютеров подключатся автоматически. Если сеть недоступна, можно пригласить друга по коду.</div>
   </div>
 </div>
 
@@ -4051,16 +4051,109 @@ function lobbyCancel() {
   showLobbyPanel('choose');
 }
 
-/* ---------- Онлайн-очередь: автоматический подбор игроков ---------- */
-// Сервера нет, поэтому очередь работает через общее хранилище браузера: каждая вкладка/окно
-// игры пишет свою заявку и ищет других в очереди. Нашедшиеся пара автоматически обмениваются
-// WebRTC-описаниями (offer/answer) и после соединения сразу начинают бой 3×3 с ботами.
+/* ---------- Онлайн-очередь: автоматический подбор игроков через интернет ---------- */
+// Очередь публикует заявки и WebRTC-сигналы в общий канал ntfy.adminforge.de (WebSocket + HTTPS POST),
+// поэтому игроки с разных компьютеров находят друг друга автоматически. Внутри одного браузера
+// остаётся резервный обмен через localStorage.
 const QUEUE_KEY = 'steelFrontQueue_v1:';
 const QUEUE_SIG = 'steelFrontQueueSig_v1:';
+const QUEUE_NTFY_BASE = 'https://ntfy.adminforge.de';
+const QUEUE_NTFY_TOPIC = 'steelFrontTanks_v1_queue';
+const QUEUE_NTFY_WS = 'wss://ntfy.adminforge.de/' + QUEUE_NTFY_TOPIC + '/ws';
 let queueState = null;
 
+function queueNetStatus(text) {
+  const el = $('queue-net');
+  if (el) el.textContent = text;
+}
+function queuePostNet(obj) {
+  try {
+    fetch(QUEUE_NTFY_BASE + '/' + QUEUE_NTFY_TOPIC, {
+      method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(obj), cache: 'no-store'
+    }).catch(() => {});
+  } catch (e) {}
+}
+function queuePublishHeartbeat(qs) {
+  if (!qs || qs.closed || !qs.netReady || qs.posting) return;
+  qs.posting = true;
+  const payload = JSON.stringify({ k: 'q', id: qs.id, tank: effectiveSelected(), mode: 'team3', ts: Date.now() });
+  fetch(QUEUE_NTFY_BASE + '/' + QUEUE_NTFY_TOPIC, {
+    method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: payload, cache: 'no-store'
+  }).then(r => {
+    if (r && r.ok) { qs.lastHb = Date.now(); if (qs.stats) qs.stats.sent++; }
+  }).catch(() => {}).finally(() => { qs.posting = false; });
+}
+function queueSendSignal(msg) {
+  const qs = queueState; if (!qs) return;
+  const payload = { k: msg.kind, from: qs.id, to: msg.to, sdp: msg.sdp, ts: Date.now() };
+  queuePostNet(payload);
+  try { localStorage.setItem(QUEUE_SIG + msg.to, JSON.stringify(payload)); } catch (e) {}
+}
+function queueNetStart(qs) {
+  qs.closed = false; qs.netReady = false; qs.ws = null; qs.posting = false; qs.netRetry = null;
+  qs.peers = new Map(); qs.netSignals = []; qs.lastHb = 0;
+  function connect() {
+    if (qs.closed || queueState !== qs) return;
+    let ws;
+    try { ws = new WebSocket(QUEUE_NTFY_WS); } catch (e) { qs.netRetry = setTimeout(connect, 2500); return; }
+    qs.ws = ws;
+    ws.onopen = () => {
+      if (qs.ws !== ws || qs.closed) return;
+      qs.netReady = true;
+      queueNetStatus('Онлайн-очередь активна: игроки с других компьютеров подключатся автоматически.');
+      queuePublishHeartbeat(qs);
+      setTimeout(() => { if (queueState === qs) queuePoll(); }, 50);
+    };
+    ws.onmessage = ev => {
+      if (queueState !== qs || qs.ws !== ws) return;
+      const raw = typeof ev.data === 'string' ? ev.data : '';
+      if (!raw) return;
+      for (const line of raw.split('\n')) {
+        if (!line.trim()) continue;
+        let env; try { env = JSON.parse(line); } catch (e) { continue; }
+        if (!env || env.event !== 'message' || typeof env.message !== 'string') continue;
+        let m; try { m = JSON.parse(env.message); } catch (e) { continue; }
+        if (!m || !m.k) continue;
+        if (qs.stats) qs.stats.recv++;
+        if (m.k === 'q') {
+          if (!m.id || m.id === qs.id) continue;
+          if (Date.now() - (m.ts || 0) > 9000) continue;
+          qs.peers.set(m.id, { id: m.id, ts: Date.now(), tank: TANKS[m.tank] ? m.tank : 'ms1', mode: 'team3' });
+          if (Date.now() - (qs.lastHb || 0) > 1800) queuePublishHeartbeat(qs);
+        } else if ((m.k === 'offer' || m.k === 'answer') && m.to === qs.id && m.from && m.sdp) {
+          qs.netSignals.push({ kind: m.k, from: m.from, to: m.to, sdp: m.sdp, ts: Date.now() });
+          if (qs.netSignals.length > 8) qs.netSignals.shift();
+        } else if (m.k === 'bye' && m.id) {
+          qs.peers.delete(m.id);
+        }
+        setTimeout(() => { if (queueState === qs) queuePoll(); }, 30);
+      }
+    };
+    const drop = () => {
+      if (qs.ws !== ws) return;
+      qs.netReady = false; qs.ws = null;
+      if (qs.closed || queueState !== qs) return;
+      queueNetStatus('Интернет-очередь недоступна — поиск идёт только в этом браузере. Можно пригласить друга по коду.');
+      if (qs.netRetry) clearTimeout(qs.netRetry);
+      qs.netRetry = setTimeout(connect, 2500);
+    };
+    ws.onerror = drop;
+    ws.onclose = drop;
+  }
+  queueNetStatus('Подключение к интернет-очереди… Игроки с других компьютеров подключатся автоматически.');
+  connect();
+}
+function queueNetStop() {
+  const qs = queueState; if (!qs) return;
+  qs.closed = true;
+  if (qs.netRetry) { clearTimeout(qs.netRetry); qs.netRetry = null; }
+  if (qs.ws) { try { qs.ws.onopen = qs.ws.onmessage = qs.ws.onerror = qs.ws.onclose = null; qs.ws.close(); } catch (e) {} qs.ws = null; }
+  qs.netReady = false;
+}
 function queueRemoveSelf() {
   if (!queueState) return;
+  if (queueState.netReady) queuePostNet({ k: 'bye', id: queueState.id, ts: Date.now() });
+  queueNetStop();
   try {
     localStorage.removeItem(QUEUE_KEY + queueState.id);
     localStorage.removeItem(QUEUE_SIG + queueState.id);
@@ -4103,11 +4196,12 @@ function openQueue() {
   const q = $('queue');
   q.classList.remove('hidden');
   const id = 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  const qs = { id, joinedAt: Date.now(), phase: 'waiting', peerId: null, poll: null, busy: false };
+  const qs = { id, joinedAt: Date.now(), phase: 'waiting', peerId: null, poll: null, busy: false, closed: false, netReady: false, ws: null, posting: false, netRetry: null, peers: new Map(), netSignals: [], lastHb: 0, stats: { sent: 0, recv: 0 } };
   queueState = qs;
   queueSetStatus('Вы в очереди. Ожидание игроков…', 'waiting');
   const timer = $('queue-timer');
   if (timer) timer.textContent = '0:00';
+  queueNetStart(qs);
   qs.poll = setInterval(queuePoll, 250);
   queuePoll();
 }
@@ -4115,22 +4209,20 @@ async function queueMakeOffer() {
   const qs = queueState;
   if (!qs) return;
   netClose();
-  const pc = new RTCPeerConnection({ iceServers: [] });
+  const pc = new RTCPeerConnection({ iceServers: iceServers() });
   net.pc = pc; net.role = 'host';
   watchPc(pc);
   setupChannel(pc.createDataChannel('game', { ordered: true }));
   await pc.setLocalDescription(await pc.createOffer());
   await waitIce(pc);
   if (!queueState || queueState.id !== qs.id) { try { pc.close(); } catch (e) {} return; }
-  try {
-    localStorage.setItem(QUEUE_SIG + qs.peerId, JSON.stringify({ kind: 'offer', from: qs.id, to: qs.peerId, sdp: pc.localDescription, ts: Date.now() }));
-  } catch (e) {}
+  queueSendSignal({ kind: 'offer', to: qs.peerId, sdp: pc.localDescription });
 }
 async function queueMakeAnswer(offerSdp) {
   const qs = queueState;
   if (!qs) return;
   netClose();
-  const pc = new RTCPeerConnection({ iceServers: [] });
+  const pc = new RTCPeerConnection({ iceServers: iceServers() });
   net.pc = pc; net.role = 'client';
   watchPc(pc);
   pc.ondatachannel = e => setupChannel(e.channel);
@@ -4139,9 +4231,7 @@ async function queueMakeAnswer(offerSdp) {
   await waitIce(pc);
   if (!queueState || queueState.id !== qs.id) { try { pc.close(); } catch (e) {} return; }
   qs.phase = 'connecting';
-  try {
-    localStorage.setItem(QUEUE_SIG + qs.peerId, JSON.stringify({ kind: 'answer', from: qs.id, to: qs.peerId, sdp: pc.localDescription, ts: Date.now() }));
-  } catch (e) {}
+  queueSendSignal({ kind: 'answer', to: qs.peerId, sdp: pc.localDescription });
 }
 function queuePoll() {
   const qs = queueState;
@@ -4153,6 +4243,7 @@ function queuePoll() {
   try {
     localStorage.setItem(QUEUE_KEY + qs.id, JSON.stringify({ id: qs.id, ts: now, tank: effectiveSelected(), mode: 'team3' }));
   } catch (e) {}
+  if (qs.netReady && now - (qs.lastHb || 0) > 1800) queuePublishHeartbeat(qs);
   if (G && G.state === 'battle' && G.net && G.net.online) { stopQueue(); return; }
   // Собираем живых участников очереди и чистим устаревшие заявки/сигналы
   const others = [];
@@ -4174,6 +4265,11 @@ function queuePoll() {
       }
     }
   } catch (e) {}
+  // Игроки из интернет-очереди (ntfy): свежие heartbeat-заявки
+  if (qs.peers) for (const [id, p] of [...qs.peers]) {
+    if (now - (p.ts || 0) > 9000) { qs.peers.delete(id); continue; }
+    if (!others.some(o => o.id === id)) others.push(p);
+  }
   if (qs.busy) return;
   if (!others.length) {
     // Соперник не найден или ушёл — снова ждём в очереди
@@ -4206,7 +4302,11 @@ function queuePoll() {
   // Гость ждёт offer от хоста и отправляет answer
   if (qs.phase === 'await-offer') {
     let sig = null;
-    try { const raw = localStorage.getItem(QUEUE_SIG + qs.id); if (raw) sig = JSON.parse(raw); } catch (e) {}
+    if (qs.netSignals && qs.netSignals.length) {
+      const ix = qs.netSignals.findIndex(s => s.kind === 'offer' && s.from === qs.peerId);
+      if (ix >= 0) sig = qs.netSignals.splice(ix, 1)[0];
+    }
+    if (!sig) try { const raw = localStorage.getItem(QUEUE_SIG + qs.id); if (raw) sig = JSON.parse(raw); } catch (e) {}
     if (sig && sig.kind === 'offer' && sig.from === qs.peerId) {
       qs.phase = 'answering'; qs.busy = true;
       try { localStorage.removeItem(QUEUE_SIG + qs.id); } catch (e) {}
@@ -4220,7 +4320,11 @@ function queuePoll() {
   // Хост ждёт answer от гостя и завершает соединение
   if (qs.phase === 'offering') {
     let sig = null;
-    try { const raw = localStorage.getItem(QUEUE_SIG + qs.id); if (raw) sig = JSON.parse(raw); } catch (e) {}
+    if (qs.netSignals && qs.netSignals.length) {
+      const ix = qs.netSignals.findIndex(s => s.kind === 'answer' && s.from === qs.peerId);
+      if (ix >= 0) sig = qs.netSignals.splice(ix, 1)[0];
+    }
+    if (!sig) try { const raw = localStorage.getItem(QUEUE_SIG + qs.id); if (raw) sig = JSON.parse(raw); } catch (e) {}
     if (sig && sig.kind === 'answer' && sig.from === qs.peerId) {
       qs.phase = 'connecting';
       try { localStorage.removeItem(QUEUE_SIG + qs.id); } catch (e) {}
@@ -8208,7 +8312,7 @@ window.__steelFront = {
   // Онлайн-очередь: состояние и управление для проверки
   queue: {
     open: openQueue, leave: leaveQueue,
-    get state() { return queueState ? { id: queueState.id, phase: queueState.phase, peerId: queueState.peerId } : null; }
+    get state() { return queueState ? { id: queueState.id, phase: queueState.phase, peerId: queueState.peerId, netReady: !!queueState.netReady, peers: queueState.peers ? [...queueState.peers.keys()] : [], sent: queueState.stats ? queueState.stats.sent : 0, recv: queueState.stats ? queueState.stats.recv : 0 } : null; }
   },
   // Ветки исследований: состояние прогресса и отладочные операции
   research: {
