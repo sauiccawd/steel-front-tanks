@@ -3948,8 +3948,11 @@ async function encodeSignal(obj) {
   return 'SF0:' + b64FromBytes(bytes);
 }
 async function decodeSignal(text) {
-  const raw = String(text || '').replace(/\s+/g, '');
+  let raw = String(text || '').replace(/\s+/g, '');
   if (!raw) throw new Error('Пустой код');
+  // Если код вставили вместе с подписью («Вот код: SF1:...»), берём только сам код.
+  const m = raw.match(/SF[01]:[A-Za-z0-9+/=]+/);
+  if (m) raw = m[0];
   const i = raw.indexOf(':');
   const tag = i > 0 ? raw.slice(0, i) : '';
   let bytes;
@@ -3971,9 +3974,13 @@ async function decodeSignal(text) {
 function iceServers() {
   const chk = $('lobby-nostun');
   if (chk && chk.checked) return [];
-  return [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
+  return [
+    { urls: 'stun:stun.cloudflare.com:3478' },
+    { urls: 'stun:stun.sipnet.ru:3478' },
+    { urls: 'stun:stun.l.google.com:19302' }
+  ];
 }
-function waitIce(pc) {
+function waitIce(pc, maxMs) {
   return new Promise(resolve => {
     if (pc.iceGatheringState === 'complete') { resolve(); return; }
     let done = false;
@@ -3988,7 +3995,7 @@ function waitIce(pc) {
     const onCand = e => { if (!e.candidate) finish(); };
     pc.addEventListener('icegatheringstatechange', onState);
     pc.addEventListener('icecandidate', onCand);
-    setTimeout(finish, 4500); // не ждём вечно, если STUN недоступен
+    setTimeout(finish, maxMs || 4500); // не ждём вечно, если STUN недоступен
   });
 }
 
@@ -4411,15 +4418,17 @@ window.addEventListener('beforeunload', () => { queueRemoveSelf(); });
 function copyFrom(el, btn) {
   const text = el.value;
   if (!text) return;
+  const old = btn.textContent;
+  // Сначала выделяем код: это и запасной вариант, и помощь на мобильных браузерах.
+  try { el.focus(); el.select(); el.setSelectionRange(0, text.length); } catch (e) {}
   const done = () => {
-    const old = btn.textContent;
     btn.textContent = 'Скопировано ✓';
     setTimeout(() => { btn.textContent = old; }, 1600);
   };
   const fallback = () => {
     try {
-      el.focus(); el.select(); el.setSelectionRange(0, text.length);
       if (document.execCommand('copy')) done();
+      else btn.textContent = 'Код выделен — нажмите «Копировать»';
     } catch (e) {}
   };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
@@ -4495,8 +4504,10 @@ async function hostCreate() {
     watchPc(pc);
     setupChannel(pc.createDataChannel('game', { ordered: true }));
     await pc.setLocalDescription(await pc.createOffer());
-    await waitIce(pc);
-    $('offer-code').value = await encodeSignal({ v: 1, sdp: pc.localDescription });
+    await waitIce(pc, 10000);
+    const offerCode = await encodeSignal({ v: 1, sdp: pc.localDescription });
+    $('offer-code').value = offerCode;
+    try { $('offer-code').focus(); $('offer-code').select(); } catch (e) {}
     st('Код готов. Отправьте его другу, затем вставьте ответ и нажмите «Подключить».');
   } catch (e) {
     $('offer-code').value = '';
@@ -4536,8 +4547,9 @@ async function guestMakeAnswer() {
     await pc.setRemoteDescription(offer.sdp);
     await pc.setLocalDescription(await pc.createAnswer());
     st('Создаю код-ответ…');
-    await waitIce(pc);
+    await waitIce(pc, 10000);
     $('answer-out').value = await encodeSignal({ v: 1, sdp: pc.localDescription });
+    try { $('answer-out').focus(); $('answer-out').select(); } catch (e) {}
     st('Код-ответ готов. Отправьте его другу и ждите начала боя.');
   } catch (e) {
     $('answer-out').value = '';
