@@ -776,9 +776,10 @@ const TANKS = {
     damage: 28, reload: 0.22, shellSpeed: 1400, range: 820, spread: 0.035,
     frontArmor: 0.82, sideArmor: 0.95, rearArmor: 1.2, ricochet: 0.08,
     radius: 42, base: '#5c6b46', camoA: '#4a5939', camoB: '#76865c', track: 14,
-    desc: 'ЗСУ-23-4 «Шилка»: счетверённая 23-мм автоматическая пушка и радиолокационный комплекс. Автоматически обстреливает и сбивает самолёты противника.',
+    desc: 'ЗСУ-23-4 «Шилка»: счетверённая 23-мм автоматическая пушка, радиолокационный комплекс и четыре ракеты «воздух-воздух». Автоматически обстреливает и сбивает самолёты противника.',
     bars: { armor: 58, power: 38, rate: 100, speed: 68 },
-    aa: true, aaRange: 980, aaDamage: 5, aaRate: 0.13, aaHit: 0.62
+    aa: true, aaRange: 980, aaDamage: 5, aaRate: 0.13, aaHit: 0.62,
+    aaMissile: true, aaMissileDamage: 90, aaMissileSpeed: 640, aaMissileCooldown: 4.6
   },
   gepard: {
     name: 'Гепард', nation: 'Германия', cls: 'Зенитная установка',
@@ -1207,7 +1208,7 @@ function createBattle(playerType, seed) {
     state: 'battle', seed, playerType,
     bg: null, bgCtx: null,
     tanks: [], shells: [], particles: [], texts: [], flashes: [], wrecks: [], obstacles: [], bushes: [],
-    bombs: [], bomber: null, planes: [], tracers: [], planeRespawnT: 12,
+    bombs: [], bomber: null, planes: [], tracers: [], aaMissiles: [], planeRespawnT: 12,
     marks: [], scorches: [], decals: [],
     time: 0, shake: 0, hitFlash: 0, fireHeld: false, smokeT: 0,
     cam: { x: 0, y: 0 }, zoom: 0.85,
@@ -1547,6 +1548,15 @@ function updateAA(dt) {
       if (d <= range && d < best) { target = p; kind = 'plane'; best = d; }
     }
     if (!target) { t.aaTimer = Math.min(t.aaTimer, 0.2); continue; }
+    // «Шилка» дополнительно запускает ракеты «воздух-воздух» по воздушным целям
+    if (t.spec.aaMissile) {
+      if (t.aaMissileT == null) t.aaMissileT = 1.4;
+      t.aaMissileT -= dt;
+      if (t.aaMissileT <= 0) {
+        launchAAMissile(t, target, kind);
+        t.aaMissileT = t.spec.aaMissileCooldown || 4.6;
+      }
+    }
     t.aaTimer -= dt;
     if (t.aaTimer > 0) continue;
     t.aaTimer = rate;
@@ -1558,26 +1568,77 @@ function updateAA(dt) {
     const vol = Math.max(0.25, sfxVol(mx, my));
     audio.tone(isMissile ? 190 : 640, isMissile ? 70 : 230, isMissile ? 0.28 : 0.055, (isMissile ? 0.2 : 0.08) * vol, 'sawtooth');
     if (Math.random() > (t.spec.aaHit != null ? t.spec.aaHit : 0.55)) continue;
-    const dmg = Math.round(t.spec.aaDamage || 5);
-    if (kind === 'bomber') {
-      if (target.alive === false) continue;
-      target.hp = Math.max(0, (target.hp == null ? 120 : target.hp) - dmg);
-      G.hitFlash = Math.max(G.hitFlash, 0.5);
-      G.shake = Math.max(G.shake, 5);
-      addText(target.x + rand(-8, 8), target.y - 24, '-' + dmg, '#ffb74d', 14);
-      if (target.hp <= 0) downBomber();
-    } else {
-      target.hp -= dmg;
-      addText(target.x + rand(-6, 6), target.y - 20, '-' + dmg, '#fff3c4', 14);
-      if (target.hp <= 0) {
-        target.alive = false;
-        explode(target.x, target.y, 1.8);
-        G.stats.kills++;
-        addFeed('Самолёт противника сбит!', 'ally');
-        G.planeRespawnT = 10;
-      }
+    damageAircraft(target, kind, Math.round(t.spec.aaDamage || 5), false);
+  }
+}
+
+// Ракета «воздух-воздух» «Шилки»: стартует с боковой пусковой и самонаводится на самолёт
+function launchAAMissile(t, target, kind) {
+  if (!G) return;
+  if (!G.aaMissiles) G.aaMissiles = [];
+  const s = SHAPES[t.type] || { len: 100, turretX: 0 };
+  const ta = t.turretAngle != null ? t.turretAngle : t.angle;
+  const tx = t.x + Math.cos(t.angle) * (s.turretX || 0);
+  const ty = t.y + Math.sin(t.angle) * (s.turretX || 0);
+  const side = (t.aaMissileSide = -(t.aaMissileSide || 1));
+  const px = tx + Math.cos(ta) * 12 - Math.sin(ta) * side * 19;
+  const py = ty + Math.sin(ta) * 12 + Math.cos(ta) * side * 19;
+  const pz = 68;
+  const ang = Math.atan2(target.y - py, target.x - px);
+  G.aaMissiles.push({
+    x: px, y: py, z: pz, target, kind, team: t.team, owner: t, side,
+    speed: t.spec.aaMissileSpeed || 640, damage: t.spec.aaMissileDamage || 90,
+    life: 5, maxLife: 5, alive: true, ang, trail: []
+  });
+  addMuzzleFlash(px, py, ang, 22);
+  G.tracers.push({ x1: px - Math.cos(ang) * 24, y1: py - Math.sin(ang) * 24, x2: px, y2: py, z2: pz, life: 0.22, max: 0.22, big: true });
+  const vol = Math.max(0.25, sfxVol(px, py));
+  audio.tone(520, 130, 0.32, 0.16 * vol, 'sawtooth');
+  if (t.isPlayer) addText(t.x, t.y - 68, 'ПУСК РАКЕТЫ', '#ffd27a', 15);
+}
+function damageAircraft(target, kind, dmg, byMissile) {
+  if (!target || target.alive === false) return;
+  if (kind === 'bomber') {
+    target.hp = Math.max(0, (target.hp == null ? 120 : target.hp) - dmg);
+    G.hitFlash = Math.max(G.hitFlash, byMissile ? 0.75 : 0.5);
+    G.shake = Math.max(G.shake, byMissile ? 12 : 5);
+    addText(target.x + rand(-8, 8), target.y - 24, '-' + dmg, '#ffb74d', byMissile ? 16 : 14);
+    if (target.hp <= 0) downBomber();
+  } else {
+    target.hp -= dmg;
+    addText(target.x + rand(-6, 6), target.y - 20, '-' + dmg, byMissile ? '#ffe0a3' : '#fff3c4', byMissile ? 16 : 14);
+    if (target.hp <= 0) {
+      target.alive = false;
+      explode(target.x, target.y, 1.8);
+      G.stats.kills++;
+      addFeed(byMissile ? 'Ракета «воздух-воздух» сбила самолёт противника!' : 'Самолёт противника сбит!', 'ally');
+      G.planeRespawnT = 10;
     }
   }
+}
+function aaMissileHit(m, target, kind) {
+  explode(m.x, m.y, 1.15);
+  audio.tone(150, 55, 0.35, 0.18, 'sawtooth');
+  damageAircraft(target, kind, Math.round(m.damage || 90), true);
+}
+function updateAAMissiles(dt) {
+  if (!G || !G.aaMissiles || !G.aaMissiles.length) return;
+  for (const m of G.aaMissiles) {
+    if (!m.alive) continue;
+    m.life -= dt;
+    const target = m.target;
+    if (m.life <= 0 || !target || target.alive === false) { m.alive = false; continue; }
+    const tx = target.x, ty = target.y, tz = target.alt || 360;
+    let dx = tx - m.x, dy = ty - m.y, dz = tz - m.z;
+    const d = Math.hypot(dx, dy, dz) || 1;
+    m.ang = Math.atan2(dy, dx);
+    m.trail.push([m.x, m.y, m.z]);
+    if (m.trail.length > 14) m.trail.shift();
+    if (d <= 18) { m.alive = false; aaMissileHit(m, target, m.kind); continue; }
+    const step = Math.min(d, m.speed * dt);
+    m.x += dx / d * step; m.y += dy / d * step; m.z += dz / d * step;
+  }
+  G.aaMissiles = G.aaMissiles.filter(m => m.alive);
 }
 
 // Расстановка для сетевого боя: хост играет за 'p1' (команда ally), гость — за 'p2' (команда enemy).
@@ -1912,6 +1973,13 @@ function paintAA2D(c, type, s, spec, turretRel) {
     c.fillStyle = '#4a553b'; c.beginPath(); c.arc(s.turretR * 0.5, 0, 6.5, 0, TAU); c.fill(); c.strokeStyle = '#181a12'; c.lineWidth = 1.5; c.stroke();
     c.fillStyle = '#4f5745'; c.beginPath(); c.arc(-s.turretR * 0.65, 0, 7.6, 0, TAU); c.fill(); c.stroke();
     c.fillStyle = '#9aa58a'; c.beginPath(); c.arc(-s.turretR * 0.65, 0, 4.4, 0, TAU); c.fill();
+    // Боковые пусковые контейнеры ракет «воздух-воздух»
+    for (const sd of [-1, 1]) {
+      c.fillStyle = '#4d5741'; c.strokeStyle = '#181a12'; c.lineWidth = 1.4;
+      rr(c, -1, sd * 17 - 4, 21, 8, 2); c.fill(); c.stroke();
+      c.fillStyle = '#c94a36'; rr(c, 15.5, sd * 17 - 3, 4.5, 6, 1); c.fill();
+      c.fillStyle = '#2d3327'; c.fillRect(-1, sd * 17 - 0.7, 14, 1.4);
+    }
   } else {
     c.strokeStyle = dark; c.lineWidth = 3;
     for (const dy of [-4.5, 4.5]) { c.beginPath(); c.moveTo(s.turretR * 0.5, dy); c.lineTo(s.turretR + 40, dy); c.stroke(); }
@@ -2121,6 +2189,34 @@ function drawTracers2D(c) {
     c.beginPath(); c.moveTo(tr.x1, tr.y1); c.lineTo(tr.x2, tr.y2); c.stroke();
     c.globalAlpha = a * 0.5;
     c.fillStyle = '#ffdc8c'; c.beginPath(); c.arc(tr.x2, tr.y2, tr.big ? 9 : 4, 0, TAU); c.fill();
+    c.restore();
+  }
+}
+function drawAAMissiles2D(c) {
+  if (!G.aaMissiles || !G.aaMissiles.length) return;
+  for (const m of G.aaMissiles) {
+    if (!m.alive) continue;
+    const my = m.y - (m.z || 68) * 0.15;
+    c.save();
+    c.globalAlpha = 0.22; c.fillStyle = '#0a0c08';
+    c.beginPath(); c.ellipse(m.x + 12, m.y + 8, 8, 4.5, m.ang || 0, 0, TAU); c.fill();
+    c.globalAlpha = 1;
+    if (m.trail && m.trail.length > 1) {
+      c.strokeStyle = 'rgba(235,225,205,0.5)'; c.lineWidth = 4.5; c.lineCap = 'round';
+      c.beginPath();
+      for (let i = 0; i < m.trail.length; i++) {
+        const tr = m.trail[i];
+        const tx = tr[0], ty = tr[1] - tr[2] * 0.15;
+        if (i === 0) c.moveTo(tx, ty); else c.lineTo(tx, ty);
+      }
+      c.lineTo(m.x, my); c.stroke();
+    }
+    c.translate(m.x, my); c.rotate(m.ang || 0);
+    c.fillStyle = '#e7e2cf'; c.strokeStyle = '#1b1d17'; c.lineWidth = 1.3;
+    c.beginPath(); c.moveTo(13, 0); c.lineTo(4, -3.5); c.lineTo(-10, -3); c.lineTo(-10, 3); c.lineTo(4, 3.5); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#c94a36'; c.beginPath(); c.moveTo(13, 0); c.lineTo(5, -3.3); c.lineTo(5, 3.3); c.closePath(); c.fill();
+    c.fillStyle = '#59604c'; c.beginPath(); c.moveTo(-10, -3); c.lineTo(-15, -6); c.lineTo(-12, 0); c.lineTo(-15, 6); c.lineTo(-10, 3); c.closePath(); c.fill();
+    c.fillStyle = '#ffd27a'; c.beginPath(); c.arc(-13, 0, 4.5, 0, TAU); c.fill();
     c.restore();
   }
 }
@@ -3180,6 +3276,7 @@ function update(dt) {
   if (G.bomber) updateBomber(dt);
   updatePlanes(dt);
   updateAA(dt);
+  updateAAMissiles(dt);
   if (G.tracers) {
     for (const tr of G.tracers) tr.life -= dt;
     G.tracers = G.tracers.filter(tr => tr.life > 0);
@@ -3540,6 +3637,7 @@ function render() {
     ctx.globalAlpha = 1;
   }
   drawTracers2D(ctx);
+  drawAAMissiles2D(ctx);
   drawParticles(ctx);
   drawFlashes(ctx);
   drawTexts(ctx);
@@ -5687,6 +5785,16 @@ function buildShilkaReal(P, TP, pal, rec) {
     pushLocalBox(TP, -12, 4, 45.5, 46.5, Math.min(sd * 16.2, sd * 17.4), Math.max(sd * 16.2, sd * 17.4), dark, dark);
     pushLocalBox(TP, 8, 12, 49, 53, Math.min(sd * 15.4, sd * 16.5), Math.max(sd * 15.4, sd * 16.5), dark, dark);
   }
+  // Пусковые установки ракет «воздух-воздух»: по два контейнера на каждом борту башни
+  for (const sd of [-1, 1]) {
+    const zp = sd * 19.2;
+    pushLocalBox(TP, 2, 11, 43.6, 53.2, Math.min(sd * 15.2, sd * 19.2), Math.max(sd * 15.2, sd * 19.2), dark, base);
+    for (const yy of [46.0, 50.8]) {
+      pushBarrelX(TP, 8, 29, yy, zp, 2.0, base, 10);
+      pushBarrelX(TP, 28, 32, yy, zp, 2.35, dark, 10);
+      pushBarrelX(TP, 27.4, 31.6, yy, zp, 1.25, [188, 70, 52], 8);
+    }
+  }
   const gunY = 48.0, muzzle = SH.gunStart + SH.gunLen - rec;
   const GP = gunElevTp(TP, 10.0, gunY);
   pushLocalBox(GP, 10, 15, 43, 53, -6.5, 6.5, base, roof);
@@ -7622,6 +7730,26 @@ function render3D() {
     ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
     ctx.globalAlpha = a * 0.45;
     ctx.fillStyle = '#ffdc8c'; ctx.beginPath(); ctx.arc(p2.x, p2.y, Math.max(2, (tr.big ? 10 : 5) * p2.k), 0, TAU); ctx.fill();
+  }
+  if (G.aaMissiles) for (const m of G.aaMissiles) {
+    if (!m.alive) continue;
+    const p = proj3(cam, m.x, m.z, m.y);
+    if (!p) continue;
+    if (m.trail && m.trail.length > 1) {
+      ctx.globalAlpha = 0.5; ctx.strokeStyle = '#f3d7a1'; ctx.lineWidth = Math.max(1, 3.2 * p.k);
+      ctx.beginPath(); let started = false;
+      for (const tr of m.trail) {
+        const q = proj3(cam, tr[0], tr[2], tr[1]);
+        if (!q) continue;
+        if (!started) { ctx.moveTo(q.x, q.y); started = true; } else ctx.lineTo(q.x, q.y);
+      }
+      ctx.lineTo(p.x, p.y); ctx.stroke();
+    }
+    const s = Math.max(2, 7 * p.k);
+    ctx.globalAlpha = 1; ctx.fillStyle = '#fff4cf';
+    ctx.beginPath(); ctx.arc(p.x, p.y, s, 0, TAU); ctx.fill();
+    ctx.globalAlpha = 0.65; ctx.strokeStyle = '#ffb15a'; ctx.lineWidth = Math.max(1.2, 2.8 * p.k);
+    ctx.beginPath(); ctx.arc(p.x, p.y, s * 2, 0, TAU); ctx.stroke();
   }
   ctx.globalAlpha = 1;
   if (G.bombs) for (const bm of G.bombs) {
