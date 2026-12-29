@@ -1010,6 +1010,36 @@ function classPool(type) {
   const light = !!(TANKS[type] && TANKS[type].light);
   return TANK_ORDER.filter(t => !!TANKS[t].light === light && !TANKS[t].aa);
 }
+// Подбор машин для команды: по кругу из разных наций, чтобы противники не были только из СССР
+function pickLineup(pool, seed, count) {
+  const rng = mulberry32(((seed || 1) ^ 0x9e3779b9) >>> 0);
+  const byNat = new Map();
+  for (const t of pool) {
+    const n = (TANKS[t] && TANKS[t].nation) || 'other';
+    if (!byNat.has(n)) byNat.set(n, []);
+    byNat.get(n).push(t);
+  }
+  const nations = Array.from(byNat.keys());
+  for (let i = nations.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [nations[i], nations[j]] = [nations[j], nations[i]]; }
+  for (const n of nations) {
+    const arr = byNat.get(n);
+    for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; }
+  }
+  const out = [];
+  if (!nations.length) return out;
+  let guard = 0;
+  while (out.length < count && guard < count * 4) {
+    let added = false;
+    for (const n of nations) {
+      const arr = byNat.get(n);
+      if (arr.length) { out.push(arr.shift()); added = true; if (out.length >= count) break; }
+    }
+    if (!added) break;
+    guard++;
+  }
+  if (out.length < count) for (const t of pool) { if (out.length >= count) break; if (out.indexOf(t) < 0) out.push(t); }
+  return out;
+}
 /* ================= Музыка главного меню (процедурный марш, Web Audio) ================= */
 const MENU_MUSIC_VOL = 0.24;
 // Рендерит зацикленную 8-тактовую тему (Dm–Bb–Gm–A–Dm–Bb–C–Dm) в OfflineAudioContext и возвращает AudioBuffer
@@ -1380,17 +1410,19 @@ function makeTank(type, team, x, y, angle, isPlayer, id, human) {
 
 function spawnTanks(g) {
   const cy = WORLD / 2;
-  // Союзники и противники — только из машин того же класса, что и танк игрока
+  // Союзники и противники — только из машин того же класса, что и танк игрока.
+  // Противники набираются из разных наций, а не только из первых машин СССР.
   const pool = classPool(g.playerType);
-  const others = pool.filter(t => t !== g.playerType);
-  const foes = pool.slice(0, 3);
+  const others = pickLineup(pool.filter(t => t !== g.playerType), (g.seed || 1) ^ 0x51f15e, 2);
+  const foes = pickLineup(pool, (g.seed || 1) ^ 0x2f6e2b1, 3);
+  const foeType = i => foes[i] || g.playerType;
   const defs = [
     { type: g.playerType, team: 'ally', x: 330, y: cy, a: 0, player: true },
     { type: others[0], team: 'ally', x: 300, y: cy - 300, a: 0 },
     { type: others[1], team: 'ally', x: 300, y: cy + 300, a: 0 },
-    { type: foes[0], team: 'enemy', x: WORLD - 330, y: cy - 300, a: Math.PI },
-    { type: foes[1], team: 'enemy', x: WORLD - 330, y: cy, a: Math.PI },
-    { type: foes[2], team: 'enemy', x: WORLD - 330, y: cy + 300, a: Math.PI }
+    { type: foeType(0), team: 'enemy', x: WORLD - 330, y: cy - 300, a: Math.PI },
+    { type: foeType(1), team: 'enemy', x: WORLD - 330, y: cy, a: Math.PI },
+    { type: foeType(2), team: 'enemy', x: WORLD - 330, y: cy + 300, a: Math.PI }
   ];
   defs.forEach((d, i) => g.tanks.push(makeTank(d.type, d.team, d.x, d.y, d.a, !!d.player, i)));
 }
@@ -1697,9 +1729,9 @@ function spawnOnlineTanks(g, hostType, guestType, mode) {
     g.tanks.push(mk(guestType, 'enemy', WORLD - 330, cy, Math.PI, 'p2', 1));
     return;
   }
-  // Машины ИИ в команде — того же класса, что и человек в ней: лёгкие с лёгкими, тяжёлые и средние с тяжёлыми
-  const allyRest = classPool(hostType).filter(t => t !== hostType);
-  const enemyRest = classPool(guestType).filter(t => t !== guestType);
+  // Машины ИИ в команде — того же класса, что и человек в ней; нации ботов перемешиваются
+  const allyRest = pickLineup(classPool(hostType).filter(t => t !== hostType), (g.seed || 1) ^ 0x51f15e, 2);
+  const enemyRest = pickLineup(classPool(guestType).filter(t => t !== guestType), (g.seed || 1) ^ 0x2f6e2b1, 2);
   g.tanks.push(mk(hostType, 'ally', 330, cy, 0, 'p1', 0));
   g.tanks.push(mk(allyRest[0], 'ally', 300, cy - 300, 0, null, 1));
   g.tanks.push(mk(allyRest[1], 'ally', 300, cy + 300, 0, null, 2));
