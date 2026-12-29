@@ -1956,11 +1956,12 @@ function airAimPoint() {
   if (!G || !G.bomber) return null;
   const b = G.bomber;
   const mx = G.mouse.x || cw / 2, my = G.mouse.y || ch / 2;
+  const aimAlt = b.altTarget == null ? AIR_ALT : b.altTarget;
   if (!view3D) {
     // В 2D прицел-точка всегда впереди самолёта в направлении курсора от центра экрана
     const dx = mx - cw / 2, dy = my - ch / 2, md = Math.hypot(dx, dy);
     const dir = md > 16 ? Math.atan2(dy, dx) : b.angle;
-    return { x: b.x + Math.cos(dir) * 380, y: b.y + Math.sin(dir) * 380, z: 0 };
+    return { x: b.x + Math.cos(dir) * 380, y: b.y + Math.sin(dir) * 380, z: aimAlt };
   }
   const cam = getCam3();
   const nx = mx - cw / 2, ny = ch / 2 - my;
@@ -1970,10 +1971,10 @@ function airAimPoint() {
   const ll = Math.hypot(lx, ly, lz) || 1; lx /= ll; ly /= ll; lz /= ll;
   if (ly < -0.001) {
     const t = -cam.cy / ly;
-    if (t > 0 && t < 7000) return { x: cam.cx + lx * t, y: cam.cz + lz * t, z: 0 };
+    if (t > 0 && t < 7000) return { x: cam.cx + lx * t, y: cam.cz + lz * t, z: aimAlt };
   }
   const hl = Math.hypot(lx, lz) || 1;
-  return { x: cam.cx + (lx / hl) * 2200, y: cam.cz + (lz / hl) * 2200, z: 0 };
+  return { x: cam.cx + (lx / hl) * 2200, y: cam.cz + (lz / hl) * 2200, z: aimAlt };
 }
 function airGunStats(type) {
   const spec = AIRCRAFT[type] || {};
@@ -2244,8 +2245,16 @@ function updateBomber(dt) {
         if (ad > 24) turnRate = clamp(angDiff(Math.atan2(dy, dx), b.angle) * 3.8, -maxTurn, maxTurn);
       }
       if (keyTurn) turnRate = clamp(turnRate + keyTurn * 1.15, -maxTurn, maxTurn);
-      // Высота: R/F, PageUp/PageDown или колесо мыши меняют цель по высоте, самолёт плавно набирает/теряет её
+      // Высота: в 3D курсор ниже центра опускает самолёт, выше — поднимает; R/F, PageUp/PageDown и колесо тоже работают
       if (b.altTarget == null) b.altTarget = AIR_ALT;
+      if (view3D) {
+        const myN = ((G.mouse.y || ch / 2) - ch / 2) / Math.max(90, ch * 0.32);
+        const dead = 0.1;
+        if (Math.abs(myN) > dead) {
+          const power = Math.sign(myN) * (Math.abs(myN) - dead) / (1 - dead);
+          b.altTarget = clamp(b.altTarget - power * 150 * dt, AIR_ALT_MIN, AIR_ALT_MAX);
+        }
+      }
       let altIn = 0;
       if (keys.has('KeyR') || keys.has('PageUp')) altIn += 1;
       if (keys.has('KeyF') || keys.has('PageDown')) altIn -= 1;
@@ -4774,7 +4783,7 @@ function drawAirBattleSight() {
   let sx = G.mouse.x || cw / 2, sy = G.mouse.y || ch / 2;
   if (aim) {
     if (view3D) {
-      const q = proj3(getCam3(), aim.x, 2, aim.y);
+      const q = proj3(getCam3(), aim.x, aim.z == null ? AIR_ALT : aim.z, aim.y);
       if (q) { sx = q.x; sy = q.y; }
     } else {
       const z = viewZoom2D();
@@ -5347,7 +5356,7 @@ function activateBattle() {
     ? 'WASD — движение · мышь — наводка гранатомёта · ЛКМ — выстрел из «Панцерфауста» · V — вид 2D/3D · Shift — прицел · Esc — пауза'
     : 'WASD — движение · мышь — наводка ружья · ЛКМ — выстрел из ПТРД · V — вид 2D/3D · Shift — прицел · Esc — пауза';
   if (hintEl) hintEl.textContent = G.airBattle
-    ? 'Мышь — прицел и курс · R/F или колесо — высота · W/S — скорость · A/D — доворот · ЛКМ/Пробел — огонь · V — 2D/3D · Esc — пауза'
+    ? 'Мышь — прицел; в 3D курсор вверх/вниз — высота · R/F или колесо — высота · W/S — скорость · A/D — доворот · ЛКМ/Пробел — огонь · V — 2D/3D · Esc — пауза'
     : G.bomber
       ? 'W/S — скорость · A/D — курс · ЛКМ или Пробел — сброс бомбы · V — вид 2D/3D · Esc — пауза'
       : infPlayer
