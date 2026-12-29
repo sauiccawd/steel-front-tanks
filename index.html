@@ -1949,7 +1949,32 @@ function startBomberBattle() {
 
 /* ================= Режим «Воздушный бой» ================= */
 const AIR_ALT = 430, AIR_HIT_R = 28, AIR_WORLD = WORLD * 2;
+const AIR_ALT_MIN = 260, AIR_ALT_MAX = 640, AIR_CLIMB_RATE = 150;
 function worldW() { return (G && G.airBattle && G.airWorld) ? G.airWorld : WORLD; }
+// Точка прицела, за которой летит самолёт игрока: в 2D — под курсором, в 3D — на земле по лучу камеры
+function airAimPoint() {
+  if (!G || !G.bomber) return null;
+  const b = G.bomber;
+  const mx = G.mouse.x || cw / 2, my = G.mouse.y || ch / 2;
+  if (!view3D) {
+    // В 2D прицел-точка всегда впереди самолёта в направлении курсора от центра экрана
+    const dx = mx - cw / 2, dy = my - ch / 2, md = Math.hypot(dx, dy);
+    const dir = md > 16 ? Math.atan2(dy, dx) : b.angle;
+    return { x: b.x + Math.cos(dir) * 380, y: b.y + Math.sin(dir) * 380, z: 0 };
+  }
+  const cam = getCam3();
+  const nx = mx - cw / 2, ny = ch / 2 - my;
+  let lx = cam.fx * cam.focal + cam.rx * nx + cam.ux * ny;
+  let ly = cam.fy * cam.focal + cam.uy * ny;
+  let lz = cam.fz * cam.focal + cam.rz * nx + cam.uz * ny;
+  const ll = Math.hypot(lx, ly, lz) || 1; lx /= ll; ly /= ll; lz /= ll;
+  if (ly < -0.001) {
+    const t = -cam.cy / ly;
+    if (t > 0 && t < 7000) return { x: cam.cx + lx * t, y: cam.cz + lz * t, z: 0 };
+  }
+  const hl = Math.hypot(lx, lz) || 1;
+  return { x: cam.cx + (lx / hl) * 2200, y: cam.cz + (lz / hl) * 2200, z: 0 };
+}
 function airGunStats(type) {
   const spec = AIRCRAFT[type] || {};
   const heavy = spec.hp >= 150 || /Бомбардировщик|Штурмовик/.test(spec.cls || '');
@@ -2004,8 +2029,8 @@ function startAirBattle() {
   G.airKills = 0;
   const W = AIR_WORLD, cy = W / 2;
   const b = makeBomber(aircraftId);
-  b.x = W * 0.22; b.y = cy; b.angle = 0; b.speed = b.spec.speed; b.alt = AIR_ALT; b.baseAlt = AIR_ALT;
-  b.team = 'ally'; b.isPlayer = true; b.gunCd = 0; b.bank = 0; b.alive = true; b.hp = b.maxHp = b.spec.hp;
+  b.x = W * 0.22; b.y = cy; b.angle = 0; b.speed = b.spec.speed; b.alt = AIR_ALT; b.baseAlt = AIR_ALT; b.altTarget = AIR_ALT;
+  b.team = 'ally'; b.isPlayer = true; b.gunCd = 0; b.bank = 0; b.climb = 0; b.alive = true; b.hp = b.maxHp = b.spec.hp;
   G.bomber = b;
   const pick = pickAirBattleIds(aircraftId);
   let idx = 0;
@@ -2127,7 +2152,8 @@ function updateAirBattlePlanes(dt) {
       const maxTurn = (agile ? 1.45 : 1.05) * dt;
       p.angle += clamp(err, -maxTurn, maxTurn);
       p.bank += ((-clamp(err * 1.1, -1, 1) * 0.5) - p.bank) * Math.min(1, dt * 3.2);
-      if (d < 950 && Math.abs(err) < 0.16 && p.gunCd <= 0) { fireAirShot(p, false); p.gunCd = gun.rate + Math.random() * 0.05; }
+      const altErr = Math.abs(p.alt - (t.alt == null ? AIR_ALT : t.alt));
+      if (d < 950 && altErr < 40 && Math.abs(err) < 0.16 && p.gunCd <= 0) { fireAirShot(p, false); p.gunCd = gun.rate + Math.random() * 0.05; }
     } else {
       p.bank += (0 - p.bank) * Math.min(1, dt * 2);
     }
@@ -2140,7 +2166,10 @@ function updateAirBattlePlanes(dt) {
     if (p.x < 0) p.x += W; else if (p.x >= W) p.x -= W;
     if (p.y < 0) p.y += W; else if (p.y >= W) p.y -= W;
     p.prop += dt * 32;
-    p.alt = p.baseAlt + Math.sin(G.time * 0.55 + p.seed) * 14;
+    // ИИ подстраивает высоту под цель, чтобы вести огонь на одной высоте
+    const targetAlt = (t && t.alive !== false && t.alt != null) ? t.alt : p.baseAlt;
+    const wantAlt = clamp(targetAlt + Math.sin(G.time * 0.45 + p.seed) * 8, AIR_ALT_MIN, AIR_ALT_MAX);
+    p.alt += clamp(wantAlt - p.alt, -95 * dt, 95 * dt);
   }
 }
 function bombAimPoint() {
@@ -2206,23 +2235,24 @@ function updateBomber(dt) {
       if (keys.has('KeyA') || keys.has('ArrowLeft')) keyTurn -= 1;
       if (keys.has('KeyD') || keys.has('ArrowRight')) keyTurn += 1;
       const baseSpeed = (b.spec && b.spec.speed) || 345;
-      // Мышь — основной способ управления: в 2D самолёт летит в сторону курсора,
-      // в 3D отклонение курсора влево/вправо задаёт вираж.
-      const mx = (G.mouse.x || 0) - cw / 2, my = (G.mouse.y || 0) - ch / 2;
-      let turnRate = 0;
+      // Мышь задаёт прицел-точку: самолёт доворачивает и летит к ней
+      const aim = airAimPoint();
       const maxTurn = 2.25;
-      if (view3D) {
-        const nx = clamp(mx / Math.max(140, cw * 0.3), -1, 1);
-        const dead = 0.07;
-        turnRate = Math.abs(nx) > dead ? Math.sign(nx) * (Math.abs(nx) - dead) / (1 - dead) * maxTurn : 0;
-      } else {
-        const md = Math.hypot(mx, my);
-        if (md > 26) {
-          const desired = Math.atan2(my, mx);
-          turnRate = clamp(angDiff(desired, b.angle) * 4.2, -maxTurn, maxTurn);
-        }
+      let turnRate = 0;
+      if (aim) {
+        const dx = aim.x - b.x, dy = aim.y - b.y, ad = Math.hypot(dx, dy);
+        if (ad > 24) turnRate = clamp(angDiff(Math.atan2(dy, dx), b.angle) * 3.8, -maxTurn, maxTurn);
       }
       if (keyTurn) turnRate = clamp(turnRate + keyTurn * 1.15, -maxTurn, maxTurn);
+      // Высота: R/F, PageUp/PageDown или колесо мыши меняют цель по высоте, самолёт плавно набирает/теряет её
+      if (b.altTarget == null) b.altTarget = AIR_ALT;
+      let altIn = 0;
+      if (keys.has('KeyR') || keys.has('PageUp')) altIn += 1;
+      if (keys.has('KeyF') || keys.has('PageDown')) altIn -= 1;
+      if (altIn) b.altTarget = clamp(b.altTarget + altIn * 170 * dt, AIR_ALT_MIN, AIR_ALT_MAX);
+      const wantAlt = clamp(b.altTarget, AIR_ALT_MIN, AIR_ALT_MAX);
+      b.alt = (b.alt == null ? AIR_ALT : b.alt) + clamp(wantAlt - (b.alt == null ? AIR_ALT : b.alt), -AIR_CLIMB_RATE * dt, AIR_CLIMB_RATE * dt);
+      b.climb = clamp((wantAlt - b.alt) * 0.03, -1, 1);
       const targetSpeed = th > 0 ? baseSpeed * 1.25 : th < 0 ? baseSpeed * 0.68 : baseSpeed;
       b.speed += (targetSpeed - b.speed) * Math.min(1, dt * 1.8);
       b.angle += turnRate * dt;
@@ -2233,7 +2263,6 @@ function updateBomber(dt) {
       if (b.x < 0) b.x += W; else if (b.x >= W) b.x -= W;
       if (b.y < 0) b.y += W; else if (b.y >= W) b.y -= W;
       b.prop += dt * 34;
-      b.alt = AIR_ALT + Math.sin(G.time * 0.6) * 8;
       b.gunCd = Math.max(0, (b.gunCd || 0) - dt);
       if ((G.fireHeld || keys.has('Space')) && b.gunCd <= 0) { fireAirShot(b, true); b.gunCd = airGunStats(b.type).rate; }
     }
@@ -4741,33 +4770,49 @@ function drawBomberSight() {
 function drawAirBattleSight() {
   const b = G && G.bomber;
   if (!b) return;
-  let sx, sy;
-  if (view3D) { sx = cw / 2; sy = ch * 0.42; }
-  else {
+  const aim = airAimPoint();
+  let sx = G.mouse.x || cw / 2, sy = G.mouse.y || ch / 2;
+  if (aim) {
+    if (view3D) {
+      const q = proj3(getCam3(), aim.x, 2, aim.y);
+      if (q) { sx = q.x; sy = q.y; }
+    } else {
+      const z = viewZoom2D();
+      sx = cw / 2 + (aim.x - G.cam.x) * z;
+      sy = ch / 2 + (aim.y - G.cam.y) * z;
+    }
+  }
+  sx = clamp(sx, 26, cw - 26); sy = clamp(sy, 26, ch - 26);
+  // Пунктир от самолёта к прицелу — видно, куда он летит
+  let px0 = null, py0 = null;
+  if (view3D) {
+    const q = proj3(getCam3(), b.x, b.alt == null ? AIR_ALT : b.alt, b.y);
+    if (q) { px0 = q.x; py0 = q.y; }
+  } else {
     const z = viewZoom2D();
-    const ax = b.x + Math.cos(b.angle) * 170, ay = b.y + Math.sin(b.angle) * 170;
-    sx = cw / 2 + (ax - G.cam.x) * z; sy = ch / 2 + (ay - G.cam.y) * z;
+    px0 = cw / 2 + (b.x - G.cam.x) * z; py0 = ch / 2 + (b.y - G.cam.y) * z;
+  }
+  if (px0 != null && Math.hypot(sx - px0, sy - py0) > 34) {
+    ctx.save(); ctx.strokeStyle = 'rgba(255,224,138,0.25)'; ctx.lineWidth = 1.4; ctx.setLineDash([6, 7]);
+    ctx.beginPath(); ctx.moveTo(px0, py0); ctx.lineTo(sx, sy); ctx.stroke(); ctx.restore();
   }
   ctx.save();
   ctx.translate(sx, sy);
-  ctx.strokeStyle = 'rgba(255,224,138,0.9)'; ctx.lineWidth = 1.8;
+  // Прицел-точка
+  ctx.strokeStyle = 'rgba(255,224,138,0.95)'; ctx.lineWidth = 1.8;
   ctx.beginPath(); ctx.arc(0, 0, 15, 0, TAU); ctx.stroke();
   ctx.beginPath();
   for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.moveTo(d[0] * 18, d[1] * 18); ctx.lineTo(d[0] * 27, d[1] * 27); }
   ctx.stroke();
-  ctx.fillStyle = 'rgba(255,224,138,0.9)'; ctx.beginPath(); ctx.arc(0, 0, 2.2, 0, TAU); ctx.fill();
-  ctx.restore();
-  // В 2D показываем маркер мыши-штурвала, если курсор достаточно далеко от центра
-  if (!view3D) {
-    const mx = G.mouse.x || 0, my = G.mouse.y || 0, md = Math.hypot(mx - cw / 2, my - ch / 2);
-    if (md > 26) {
-      ctx.save(); ctx.strokeStyle = 'rgba(255,224,138,0.55)'; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.arc(mx, my, 9, 0, TAU); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(mx - 13, my); ctx.lineTo(mx - 5, my); ctx.moveTo(mx + 5, my); ctx.lineTo(mx + 13, my); ctx.stroke();
-      ctx.restore();
-    }
-  }
-  ctx.save(); ctx.translate(sx, sy);
+  ctx.fillStyle = 'rgba(255,224,138,0.95)'; ctx.beginPath(); ctx.arc(0, 0, 2.2, 0, TAU); ctx.fill();
+  // Высота рядом с прицелом
+  const altNow = Math.round(b.alt == null ? AIR_ALT : b.alt);
+  const altTgt = Math.round(b.altTarget == null ? altNow : b.altTarget);
+  const altTxt = 'Высота ' + altNow + ' м' + (altTgt > altNow + 4 ? ' ▲' : altTgt < altNow - 4 ? ' ▼' : '');
+  ctx.font = '700 11px "Segoe UI", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(altTxt, 0, 32);
+  ctx.fillStyle = '#ffe2a3'; ctx.fillText(altTxt, 0, 32);
+  // Ближайший враг впереди — рамка упреждения
   let best = null, bd = 1e9;
   const gun = airGunStats(b.type);
   for (const p of G.planes || []) {
@@ -5146,16 +5191,18 @@ function updateHud() {
       }
       const abHp = Math.max(0, Math.ceil(b.hp == null ? 100 : b.hp)), abMax = b.maxHp || 100;
       const abKills = G.airKills || 0, abTotal = G.airTotal || 0;
-      const aHpSig = 'air|' + abHp + '|' + abKills + '|' + abTotal;
+      const abAlt = Math.round(b.alt == null ? AIR_ALT : b.alt);
+      const abAltTgt = Math.round(b.altTarget == null ? abAlt : b.altTarget);
+      const aHpSig = 'air|' + abHp + '|' + abKills + '|' + abTotal + '|' + abAlt + '|' + abAltTgt;
       if (aHpSig !== hudCache.hp) {
         hudCache.hp = aHpSig;
         const pct = clamp(abHp / abMax, 0, 1);
         const fill = $('pc-hp-fill');
         fill.style.width = (pct * 100).toFixed(1) + '%';
         fill.style.background = pct > 0.5 ? 'linear-gradient(90deg,#5f9a37,#9ad152)' : pct > 0.25 ? 'linear-gradient(90deg,#b5812a,#e8b04a)' : 'linear-gradient(90deg,#8f2a1e,#d24b36)';
-        $('pc-hp-text').textContent = 'Прочность ' + abHp + ' / ' + abMax + ' · Сбито ' + abKills + ' из ' + abTotal;
+        $('pc-hp-text').textContent = 'Прочность ' + abHp + ' / ' + abMax + ' · Сбито ' + abKills + ' из ' + abTotal + ' · Высота ' + abAlt + ' м';
       }
-      const rlAir = 'Сбито врагов: ' + abKills + ' / ' + abTotal + ' · Пулемёты: ' + ((b.gunCd || 0) > 0.05 ? 'очередь' : 'готовы');
+      const rlAir = 'Высота: ' + abAlt + ' м' + (abAltTgt !== abAlt ? ' (цель ' + abAltTgt + ' м)' : '') + ' · Пулемёты: ' + ((b.gunCd || 0) > 0.05 ? 'очередь' : 'готовы');
       if (rlAir !== hudCache.reload) {
         hudCache.reload = rlAir;
         const el = $('pc-reload');
@@ -5300,7 +5347,7 @@ function activateBattle() {
     ? 'WASD — движение · мышь — наводка гранатомёта · ЛКМ — выстрел из «Панцерфауста» · V — вид 2D/3D · Shift — прицел · Esc — пауза'
     : 'WASD — движение · мышь — наводка ружья · ЛКМ — выстрел из ПТРД · V — вид 2D/3D · Shift — прицел · Esc — пауза';
   if (hintEl) hintEl.textContent = G.airBattle
-    ? 'Мышь — курс и вираж · W/S — скорость · A/D — доворот · ЛКМ или Пробел — огонь · V — вид 2D/3D · Esc — пауза'
+    ? 'Мышь — прицел и курс · R/F или колесо — высота · W/S — скорость · A/D — доворот · ЛКМ/Пробел — огонь · V — 2D/3D · Esc — пауза'
     : G.bomber
       ? 'W/S — скорость · A/D — курс · ЛКМ или Пробел — сброс бомбы · V — вид 2D/3D · Esc — пауза'
       : infPlayer
@@ -6478,7 +6525,7 @@ function getCam3() {
     const b = G.bomber, c3 = G.cam3;
     const yaw = c3.yaw, fx0 = Math.cos(yaw), fz0 = Math.sin(yaw);
     const cx = b.x - fx0 * 430, cy = b.alt + 190, cz = b.y - fz0 * 430;
-    let dx = (b.x + fx0 * 520) - cx, dy = 70 - cy, dz = (b.y + fz0 * 520) - cz;
+    let dx = (b.x + fx0 * 520) - cx, dy = (b.alt - 360) - cy, dz = (b.y + fz0 * 520) - cz;
     const dl = Math.hypot(dx, dy, dz) || 1; dx /= dl; dy /= dl; dz /= dl;
     let rx = -dz, rz = dx;
     const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;
@@ -10561,7 +10608,13 @@ canvas.addEventListener('mousedown', e => {
 window.addEventListener('mouseup', e => { if (e.button === 0 && G) G.fireHeld = false; });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('wheel', e => {
-  if (!G || G.state !== 'battle' || G.bomber || !G.player || !G.player.alive) return;
+  if (!G || G.state !== 'battle') return;
+  if (G.airBattle && G.bomber && G.bomber.alive !== false) {
+    e.preventDefault();
+    G.bomber.altTarget = clamp((G.bomber.altTarget == null ? AIR_ALT : G.bomber.altTarget) - Math.sign(e.deltaY) * 45, AIR_ALT_MIN, AIR_ALT_MAX);
+    return;
+  }
+  if (G.bomber || !G.player || !G.player.alive) return;
   e.preventDefault();
   changePlayerGunPitch(-Math.sign(e.deltaY) * 0.055);
 }, { passive: false });
